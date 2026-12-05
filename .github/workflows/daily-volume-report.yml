@@ -1,0 +1,40 @@
+name: Daily Bourse Bahman AI Volume Report
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 12:45 UTC = 16:15 Tehran; Sunday through Wednesday
+    - cron: "45 12 * * 0-3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-volume-report
+  cancel-in-progress: false
+
+jobs:
+  scan-and-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run tests, scan market and send Telegram report
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python -m unittest discover -s tests -v
+          python volume_scan.py
+      - name: Upload CSV report
+        if: always() && hashFiles('volume_report.csv') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: bourse-volume-report
+          path: volume_report.csv
+          retention-days: 14
