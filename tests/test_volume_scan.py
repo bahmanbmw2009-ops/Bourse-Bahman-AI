@@ -24,6 +24,7 @@ class VolumeScannerTests(unittest.TestCase):
     def test_market_volume_supports_tsetmc_schema_variants(self):
         self.assertEqual(market_volume({"qTotTran5J": "1250"}), 1250)
         self.assertEqual(market_volume({"tvol": 2400}), 2400)
+        self.assertEqual(market_volume({"qTotTran5J": 0, "qtj": 1334}), 1334)
         self.assertEqual(market_volume({"instrument": {"volume": 3500}}), 3500)
         self.assertEqual(market_volume({"qTotTran5J": 0, "tvol": 500}), 500)
 
