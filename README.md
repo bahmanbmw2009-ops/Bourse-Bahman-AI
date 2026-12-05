@@ -16,7 +16,7 @@ The ratio is today's traded volume divided by the average volume of prior comple
 1. In **Settings → Secrets and variables → Actions**, add repository secret `BOT_TOKEN`.
 2. Add `TELEGRAM_CHAT_ID` only if the destination differs from `@Bourse_BahmanAI`. The bot must be allowed to post in the channel.
 3. Use **Actions → Daily Bourse Bahman AI Volume Report → Run workflow** for a manual test.
-4. The scheduled workflow runs Sunday through Wednesday at 16:15 Tehran time (12:45 UTC). GitHub scheduled workflows may be delayed during busy periods.
+4. The scheduled workflow runs Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). GitHub scheduled workflows may be delayed during busy periods.
 
 ## Local run
 
