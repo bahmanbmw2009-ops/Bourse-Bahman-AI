@@ -44,7 +44,7 @@ def number(value):
 
 def market_volume(row):
     """Read traded volume across TSETMC market-watch schema variants."""
-    aliases = ("qTotTran5J", "tvol", "volume", "vol", "qTotTran")
+    aliases = ("qTotTran5J", "qtj", "tvol", "volume", "vol", "qTotTran")
     for key in aliases:
         if key in row:
             value = number(row.get(key))
@@ -107,7 +107,7 @@ def scan_market():
         if code and volume > 0:
             candidates.append({
                 "code": str(code),
-                "symbol": row.get("lVal18AFC") or row.get("lVal30") or str(code),
+                "symbol": row.get("lVal18AFC") or row.get("lva") or row.get("lVal30") or row.get("lvc") or str(code),
                 "volume": volume,
                 "today": str(row.get("dEven") or "")
             })
@@ -117,7 +117,7 @@ def scan_market():
     if not candidates:
         sample = rows[0] if rows else {}
         print(f"MarketWatch sample keys: {sorted(sample.keys())}")
-        diagnostic_keys = ("insCode", "lVal18AFC", "qTotTran5J", "qtc", "qtj", "zTotTran", "ztd", "ztt")
+        diagnostic_keys = ("insCode", "lVal18AFC", "lva", "qTotTran5J", "qtj", "qtc", "zTotTran", "ztd", "ztt")
         print("MarketWatch sample values: " + repr({key: sample.get(key) for key in diagnostic_keys}))
         raise RuntimeError(
             "TSETMC returned symbols but no positive volume field was found; "
