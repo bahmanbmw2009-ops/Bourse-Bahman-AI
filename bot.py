@@ -12,7 +12,7 @@ def send_message(message):
     if not token:
         raise RuntimeError("BOT_TOKEN environment variable is not configured")
 
-    channel_id = os.environ.get("TELEGRAM_CHAT_ID", DEFAULT_CHANNEL_ID)
+    channel_id = os.environ.get("TELEGRAM_CHAT_ID") or DEFAULT_CHANNEL_ID
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     payload = {"chat_id": channel_id, "text": message, "disable_web_page_preview": True}
     request = urllib.request.Request(
@@ -22,8 +22,15 @@ def send_message(message):
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             result = json.loads(response.read().decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError) as error:
-        raise RuntimeError(f"Telegram request failed: {error}") from error
+    except HTTPError as error:
+        # Telegram returns a useful JSON description (e.g. chat not found,
+        # bot is not a channel member) in the response body.
+        details = error.read().decode("utf-8", errors="replace")[:1000]
+        raise RuntimeError(
+            f"Telegram HTTP {error.code}: {details or error.reason}"
+        ) from error
+    except (URLError, TimeoutError) as error:
+        raise RuntimeError(f"Telegram connection failed: {error}") from error
     if not result.get("ok"):
         raise RuntimeError(f"Telegram API rejected the message: {result}")
     return result
