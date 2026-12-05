@@ -37,9 +37,28 @@ def get_json(url):
 
 def number(value):
     try:
-        return float(str(value).replace(",", ""))
+        return float(str(value).replace(",", "").strip())
     except (ValueError, TypeError):
         return 0.0
+
+
+def market_volume(row):
+    """Read traded volume across TSETMC market-watch schema variants."""
+    aliases = ("qTotTran5J", "tvol", "volume", "vol", "qTotTran")
+    for key in aliases:
+        if key in row:
+            value = number(row.get(key))
+            if value > 0:
+                return value
+    # Some API variants wrap quote fields in a nested object.
+    for nested_key in ("closingPriceInfo", "instrument", "quote"):
+        nested = row.get(nested_key)
+        if isinstance(nested, dict):
+            for key in aliases:
+                value = number(nested.get(key))
+                if value > 0:
+                    return value
+    return 0.0
 
 
 def calculate_volume_ratio(current_volume, historical_volumes):
@@ -84,7 +103,7 @@ def scan_market():
     candidates = []
     for row in rows:
         code = row.get("insCode") or row.get("inscode")
-        volume = number(row.get("qTotTran5J"))
+        volume = market_volume(row)
         if code and volume > 0:
             candidates.append({
                 "code": str(code),
@@ -95,6 +114,13 @@ def scan_market():
     candidates.sort(key=lambda item: item["volume"], reverse=True)
     candidates = candidates[:MAX_SYMBOLS]
     print(f"Received {len(rows)} symbols; checking {len(candidates)} by volume")
+    if not candidates:
+        sample = rows[0] if rows else {}
+        print(f"MarketWatch sample keys: {sorted(sample.keys())}")
+        raise RuntimeError(
+            "TSETMC returned symbols but no positive volume field was found; "
+            "see MarketWatch sample keys above. Refusing to send an empty report."
+        )
 
     results, failed = [], 0
     for index, item in enumerate(candidates, 1):
