@@ -1,6 +1,9 @@
 name: Daily Bourse Bahman AI Volume Report
 
 on:
+  push:
+    paths:
+      - 'volume_scan.py'
   workflow_dispatch:
   schedule:
     # 12:45 UTC = 16:15 Tehran; Saturday through Wednesday
