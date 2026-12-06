@@ -263,6 +263,7 @@ def scan_one_history(item):
 
 def scan_market():
     print("Bourse AI - Unusual Volume Scanner")
+    print(f"Historical scan config: {MAX_SYMBOLS} symbols, {HISTORY_WORKERS} workers, {REQUEST_TIMEOUT_SECONDS}s request timeout")
     data = get_json(MARKET_URL, attempts=3)
     rows = data.get("marketwatch", [])
     if not rows:
