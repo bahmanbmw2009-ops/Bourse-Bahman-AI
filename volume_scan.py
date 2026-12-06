@@ -154,7 +154,7 @@ def classify_instrument(row, mapping=None):
 
 def selected_asset_categories():
     """Read comma-separated category selection; default to ordinary shares."""
-    raw = __import__("os").environ.get("ASSET_CATEGORIES", "common_stock").strip()
+    raw = (__import__("os").environ.get("ASSET_CATEGORIES") or "common_stock").strip()
     if raw.lower() == "all":
         config, _ = load_asset_classification()
         return set(config.get("categories", {}))
@@ -240,7 +240,8 @@ def build_report(results, generated_at):
         lines.append("نمادی با داده تاریخی کافی برای رتبه‌بندی پیدا نشد.")
         return "\n".join(lines)
     for rank, item in enumerate(results[:TOP_RESULTS], 1):
-        lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | حجم: {persian_number(item['current_volume'])}")
+        category_label = item.get("asset_category_label") or item.get("asset_category") or "سهام عادی"
+        lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | {category_label} | حجم: {persian_number(item['current_volume'])}")
         lines.append(
             f"   میانگین: {persian_number(item['average_volume_20d'])} | "
             f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
@@ -279,6 +280,7 @@ def scan_one_history(item):
     return {
         "symbol": item["symbol"], "code": item["code"],
         "asset_category": item.get("asset_category", "common_stock"),
+        "asset_category_label": item.get("asset_category_label", "سهام عادی"),
         "current_volume": int(item["volume"]),
         "average_volume_20d": round(average),
         "volume_ratio": round(ratio, 2),
