@@ -32,7 +32,7 @@ jobs:
           python -m unittest discover -s tests -v
           python volume_scan.py
       - name: Upload CSV and text reports
-        if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '')
+        if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '' || hashFiles('asset_universe_audit.csv') != '')
         uses: actions/upload-artifact@v4
         with:
           name: bourse-volume-report
