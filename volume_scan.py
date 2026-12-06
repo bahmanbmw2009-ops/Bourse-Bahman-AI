@@ -109,6 +109,32 @@ def number(value):
         return 0.0
 
 
+def is_eligible_company_stock(row):
+    """Allow only ordinary shares (yVal=300) listed on TSE or FaraBourse."""
+    sources = [row]
+    for key in ("instrument", "closingPriceInfo", "quote"):
+        nested = row.get(key)
+        if isinstance(nested, dict):
+            sources.append(nested)
+
+    flow = None
+    asset_type = None
+    for source in sources:
+        if flow is None:
+            for key in ("flow", "Flow"):
+                if key in source and source.get(key) not in (None, ""):
+                    flow = number(source.get(key))
+                    break
+        if asset_type is None:
+            for key in ("yVal", "yval", "YVal"):
+                if key in source and source.get(key) not in (None, ""):
+                    asset_type = number(source.get(key))
+                    break
+
+    # Fail closed: missing/unknown metadata must not enter the company-stock scan.
+    return flow in (1, 2) and asset_type == 300
+
+
 def market_volume(row):
     """Read traded volume across TSETMC market-watch schema variants."""
     aliases = ("qTotTran5J", "qtj", "tvol", "volume", "vol", "qTotTran")
@@ -243,7 +269,11 @@ def scan_market():
         raise RuntimeError("TSETMC MarketWatch returned no symbols after 3 attempts")
 
     candidates = []
+    excluded_instrument_types = 0
     for row in rows:
+        if not is_eligible_company_stock(row):
+            excluded_instrument_types += 1
+            continue
         code = row.get("insCode") or row.get("inscode")
         volume = market_volume(row)
         if code and volume > 0:
@@ -259,7 +289,10 @@ def scan_market():
             })
     candidates.sort(key=lambda item: item["volume"], reverse=True)
     candidates = candidates[:MAX_SYMBOLS]
-    print(f"Received {len(rows)} symbols; checking {len(candidates)} by volume")
+    print(
+        f"Received {len(rows)} symbols; excluded {excluded_instrument_types} "
+        f"non-company instruments; checking {len(candidates)} TSE/FaraBourse shares by volume"
+    )
     if not candidates:
         sample = rows[0] if rows else {}
         print(f"MarketWatch sample keys: {sorted(sample.keys())}")
