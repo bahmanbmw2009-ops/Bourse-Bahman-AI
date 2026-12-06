@@ -270,7 +270,13 @@ def scan_market():
 
     candidates = []
     excluded_instrument_types = 0
+    classification_counts = {}
     for row in rows:
+        classification = (
+            str(row.get("flow", "missing")),
+            str(row.get("yVal", "missing"))
+        )
+        classification_counts[classification] = classification_counts.get(classification, 0) + 1
         if not is_eligible_company_stock(row):
             excluded_instrument_types += 1
             continue
@@ -295,6 +301,13 @@ def scan_market():
         f"non-company instruments; eligible shares with volume {eligible_company_count}; "
         f"historical checks {len(candidates)} (cap {MAX_SYMBOLS})"
     )
+    classification_summary = ", ".join(
+        f"flow={flow}/yVal={asset_type}: {count}"
+        for (flow, asset_type), count in sorted(
+            classification_counts.items(), key=lambda item: item[1], reverse=True
+        )[:12]
+    )
+    print("MarketWatch classification distribution: " + classification_summary)
     if not candidates:
         sample = rows[0] if rows else {}
         print(f"MarketWatch sample keys: {sorted(sample.keys())}")
