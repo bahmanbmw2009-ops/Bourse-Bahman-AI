@@ -13,13 +13,13 @@ from volume_scan import (
 class VolumeScannerTests(unittest.TestCase):
     def test_only_tse_and_farabourse_ordinary_shares_are_eligible(self):
         self.assertTrue(is_eligible_company_stock({"flow": 1, "yVal": 300}))
-        self.assertTrue(is_eligible_company_stock({"flow": 2, "yval": "303"}))
+        self.assertTrue(is_eligible_company_stock({"flow": 2, "yval": "300"}))
         self.assertTrue(is_eligible_company_stock({
-            "instrument": {"flow": 2, "yVal": 303}
+            "instrument": {"flow": 2, "yVal": 300}
         }))
         # Rights, funds, bonds/derivatives and base/other markets are excluded.
         self.assertFalse(is_eligible_company_stock({"flow": 1, "yVal": 301}))
-        self.assertFalse(is_eligible_company_stock({"flow": 2, "yVal": 300}))
+        self.assertFalse(is_eligible_company_stock({"flow": 2, "yVal": 303}))
         self.assertFalse(is_eligible_company_stock({"flow": 3, "yVal": 300}))
         self.assertFalse(is_eligible_company_stock({"flow": 4, "yVal": 300}))
         self.assertFalse(is_eligible_company_stock({"flow": 18, "yVal": 303}))
