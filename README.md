@@ -4,12 +4,12 @@ Automated Iranian stock-market volume screening using public TSETMC market data.
 
 ## What it does
 
-- Selects up to 100 symbols with the highest current traded volume from TSETMC MarketWatch.
+- Receives the available market symbols from TSETMC and selects up to 200 symbols with the highest current traded volume for historical screening.
 - Compares current session volume with up to 20 completed previous sessions.
 - Requires at least 10 usable historical sessions before ranking a symbol.
 - Creates `volume_report.csv` and `volume_report.txt`, then sends the top five results to Telegram.
 
-The ratio is today's traded volume divided by the average volume of prior completed sessions. A 2.0x ratio means twice the historical average. This is a screening report, not a buy/sell signal.
+The ratio is today's traded volume divided by the average volume of prior completed sessions. A 2.0x ratio means twice the historical average. A 100% increase means today's volume is double the historical average. This is a screening report, not a buy/sell signal.
 
 ## GitHub Actions setup
 
@@ -31,4 +31,4 @@ Never commit bot tokens or hardcode them in source files.
 
 ## Data limitations
 
-The scanner depends on the public TSETMC API and its response schema, which may change or be temporarily unavailable. Ranking uses traded volume, not transaction value, and does not by itself account for free float, market capitalization, price movement, liquidity quality, or trading restrictions.
+The scanner depends on the public TSETMC API and its response schema, which may change or be temporarily unavailable. The historical screening universe is currently capped at 200 symbols selected by current traded volume; lower-volume symbols may be missed even if their relative volume increase is high. Ranking uses traded volume, not transaction value, and does not by itself account for free float, market capitalization, price movement, liquidity quality, or trading restrictions.
