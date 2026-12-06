@@ -39,7 +39,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIsNone(classify_instrument({"flow": 2, "yVal": 300}))
         self.assertIsNone(classify_instrument({"flow": 1}))
         self.assertEqual(
-            classify_instrument({"instrument": {"flow": 2, "yVal": 300}}),
+            classify_instrument({"instrument": {"flow": 2, "yVal": 303}}),
             "common_stock",
         )
         self.assertEqual(classify_instrument({"flow": 1, "yVal": 400}), "rights")
