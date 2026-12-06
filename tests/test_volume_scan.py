@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from volume_scan import (
     build_report, calculate_volume_ratio, gregorian_to_jalali,
     jalali_datetime_text, market_volume, persian_number,
-    to_persian_digits, volume_quality_flag,
+    to_persian_digits, volume_quality_flag, data_field_coverage,
 )
 
 
@@ -78,6 +78,16 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("تغییر قیمت پایانی: +۵٫۲۵٪", report)
         self.assertIn("ارزش معاملات: ۱٬۲۵۰٬۰۰۰ ریال", report)
         self.assertNotIn("اختلاف:", report)
+
+    def test_v2_data_field_coverage(self):
+        coverage = data_field_coverage([
+            {"close_price": 100, "price_change_percent": 2.5, "trade_value": 1000},
+            {"close_price": 200, "price_change_percent": None, "trade_value": None},
+        ])
+        self.assertEqual(coverage, {
+            "total": 2, "close_price": 2,
+            "price_change_percent": 1, "trade_value": 1,
+        })
 
     def test_empty_report_is_explained(self):
         report = build_report([], datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")))
