@@ -4,12 +4,28 @@ from zoneinfo import ZoneInfo
 
 from volume_scan import (
     build_report, calculate_volume_ratio, gregorian_to_jalali,
+    is_eligible_company_stock,
     jalali_datetime_text, market_volume, persian_number,
     to_persian_digits, volume_quality_flag, data_field_coverage,
 )
 
 
 class VolumeScannerTests(unittest.TestCase):
+    def test_only_tse_and_farabourse_ordinary_shares_are_eligible(self):
+        self.assertTrue(is_eligible_company_stock({"flow": 1, "yVal": 300}))
+        self.assertTrue(is_eligible_company_stock({"flow": 2, "yval": "300"}))
+        self.assertTrue(is_eligible_company_stock({
+            "instrument": {"flow": 2, "yVal": 300}
+        }))
+        # Rights, funds, bonds/derivatives and base/other markets are excluded.
+        self.assertFalse(is_eligible_company_stock({"flow": 1, "yVal": 301}))
+        self.assertFalse(is_eligible_company_stock({"flow": 2, "yVal": 303}))
+        self.assertFalse(is_eligible_company_stock({"flow": 3, "yVal": 300}))
+        self.assertFalse(is_eligible_company_stock({"flow": 4, "yVal": 300}))
+        self.assertFalse(is_eligible_company_stock({"flow": 18, "yVal": 303}))
+        self.assertFalse(is_eligible_company_stock({"flow": 1}))
+        self.assertFalse(is_eligible_company_stock({}))
+
     def test_volume_ratio(self):
         average, ratio = calculate_volume_ratio(300, [100] * 20)
         self.assertEqual(average, 100)
