@@ -30,6 +30,59 @@ REQUEST_TIMEOUT_SECONDS = 15
 TEHRAN = ZoneInfo("Asia/Tehran")
 
 
+
+PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def to_persian_digits(value):
+    """Convert ASCII digits to Persian digits without changing other text."""
+    return str(value).translate(PERSIAN_DIGITS)
+
+
+def gregorian_to_jalali(gy, gm, gd):
+    """Convert a Gregorian date to the Jalali calendar (integer year/month/day)."""
+    month_days = (0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+    gy2 = gy - 1600
+    gm2 = gm - 1
+    gd2 = gd - 1
+    day_no = (
+        365 * gy2 + (gy2 + 3) // 4 - (gy2 + 99) // 100
+        + (gy2 + 399) // 400 + month_days[gm2] + gd2
+    )
+    if gm2 > 1 and ((gy % 4 == 0 and gy % 100 != 0) or gy % 400 == 0):
+        day_no += 1
+    day_no -= 79
+    cycles = day_no // 12053
+    day_no %= 12053
+    jy = 979 + 33 * cycles + 4 * (day_no // 1461)
+    day_no %= 1461
+    if day_no >= 366:
+        jy += (day_no - 1) // 365
+        day_no = (day_no - 1) % 365
+    if day_no < 186:
+        jm = 1 + day_no // 31
+        jd = 1 + day_no % 31
+    else:
+        jm = 7 + (day_no - 186) // 30
+        jd = 1 + (day_no - 186) % 30
+    return jy, jm, jd
+
+
+def jalali_datetime_text(value):
+    jy, jm, jd = gregorian_to_jalali(value.year, value.month, value.day)
+    return to_persian_digits(
+        f"{jy:04d}/{jm:02d}/{jd:02d} - {value:%H:%M}"
+    )
+
+
+def persian_number(value, decimals=0, signed=False):
+    if decimals:
+        rendered = f"{value:+,.{decimals}f}" if signed else f"{value:,.{decimals}f}"
+    else:
+        rendered = f"{value:+,.0f}" if signed else f"{value:,.0f}"
+    return to_persian_digits(rendered).replace(",", "٬")
+
+
 def get_json(url, attempts=1):
     """Fetch JSON with a bounded timeout and optional retry for transient errors."""
     last_error = None
@@ -98,18 +151,18 @@ def volume_quality_flag(ratio):
 def build_report(results, generated_at):
     lines = [
         "📊 گزارش حجم غیرعادی بورس",
-        f"زمان تهیه: {generated_at:%Y-%m-%d %H:%M} (تهران)",
+        f"زمان تهیه: {jalali_datetime_text(generated_at)} (تهران)",
         "مقایسه حجم امروز با میانگین حداکثر ۲۰ روز معاملاتی قبل", ""
     ]
     if not results:
         lines.append("نمادی با داده تاریخی کافی برای رتبه‌بندی پیدا نشد.")
         return "\n".join(lines)
     for rank, item in enumerate(results[:TOP_RESULTS], 1):
-        lines.append(f"{rank}) {item['symbol']} | حجم: {item['current_volume']:,}")
+        lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | حجم: {persian_number(item['current_volume'])}")
         lines.append(
-            f"   میانگین: {item['average_volume_20d']:,} | "
-            f"چندبرابر: {item['volume_ratio']:.2f}x | "
-            f"افزایش حجم نسبت به میانگین: {item['volume_increase_percent']:+.1f}%"
+            f"   میانگین: {persian_number(item['average_volume_20d'])} | "
+            f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
+            f"افزایش حجم نسبت به میانگین: {persian_number(item['volume_increase_percent'], 1, signed=True)}٪"
         )
         flag = item.get("quality_flag") or volume_quality_flag(item["volume_ratio"])
         if flag != "عادی":
@@ -198,12 +251,15 @@ def scan_market():
 def save_reports(results, generated_at):
     fields = [
         "symbol", "code", "current_volume", "average_volume_20d",
-        "volume_ratio", "volume_increase_percent", "quality_flag"
+        "volume_ratio", "volume_increase_percent", "quality_flag", "generated_at_jalali"
     ]
     with open("volume_report.csv", "w", newline="", encoding="utf-8-sig") as file:
         writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
-        writer.writerows(results)
+        for item in results:
+            row = dict(item)
+            row["generated_at_jalali"] = jalali_datetime_text(generated_at)
+            writer.writerow(row)
     with open("volume_report.txt", "w", encoding="utf-8") as file:
         file.write(build_report(results, generated_at) + "\n")
 
