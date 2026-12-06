@@ -39,6 +39,12 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(compact_close, 900)
         self.assertAlmostEqual(compact_change, -10.0)
         self.assertEqual(compact_value, 1750000)
+        pcl_close, pcl_change, pcl_value = market_price_and_value({
+            "pcl": 950, "py": 1000, "qtc": 2000000
+        })
+        self.assertEqual(pcl_close, 950)
+        self.assertAlmostEqual(pcl_change, -5.0)
+        self.assertEqual(pcl_value, 2000000)
         self.assertEqual(market_price_and_value({"pc": 900, "py": 1000}), (900, -10.0, None))
         self.assertEqual(market_price_and_value({}), (None, None, None))
 
