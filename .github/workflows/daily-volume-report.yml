@@ -31,10 +31,13 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
           python volume_scan.py
-      - name: Upload CSV report
-        if: always() && hashFiles('volume_report.csv') != ''
+      - name: Upload CSV and text reports
+        if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '')
         uses: actions/upload-artifact@v4
         with:
           name: bourse-volume-report
-          path: volume_report.csv
+          path: |
+            volume_report.csv
+            volume_report.txt
+          if-no-files-found: ignore
           retention-days: 14
