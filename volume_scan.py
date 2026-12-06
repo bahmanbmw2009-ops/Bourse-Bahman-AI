@@ -86,6 +86,15 @@ def calculate_volume_ratio(current_volume, historical_volumes):
     return average, number(current_volume) / average
 
 
+def volume_quality_flag(ratio):
+    """Flag extreme ratios for manual review; never discard them automatically."""
+    if ratio >= 50:
+        return "نیازمند بررسی داده"
+    if ratio >= 10:
+        return "جهش بسیار بالا"
+    return "عادی"
+
+
 def build_report(results, generated_at):
     lines = [
         "📊 گزارش حجم غیرعادی بورس",
@@ -102,6 +111,9 @@ def build_report(results, generated_at):
             f"چندبرابر: {item['volume_ratio']:.2f}x | "
             f"افزایش حجم نسبت به میانگین: {item['volume_increase_percent']:+.1f}%"
         )
+        flag = item.get("quality_flag") or volume_quality_flag(item["volume_ratio"])
+        if flag != "عادی":
+            lines.append(f"   ⚠️ برچسب کنترل کیفیت: {flag}")
     lines.extend(["", "⚠️ این گزارش صرفاً غربالگری حجم است، نه سیگنال خرید یا فروش."])
     return "\n".join(lines)
 
@@ -126,7 +138,8 @@ def scan_one_history(item):
         "current_volume": int(item["volume"]),
         "average_volume_20d": round(average),
         "volume_ratio": round(ratio, 2),
-        "volume_increase_percent": round((ratio - 1) * 100, 1)
+        "volume_increase_percent": round((ratio - 1) * 100, 1),
+        "quality_flag": volume_quality_flag(ratio)
     }
 
 
@@ -185,7 +198,7 @@ def scan_market():
 def save_reports(results, generated_at):
     fields = [
         "symbol", "code", "current_volume", "average_volume_20d",
-        "volume_ratio", "volume_increase_percent"
+        "volume_ratio", "volume_increase_percent", "quality_flag"
     ]
     with open("volume_report.csv", "w", newline="", encoding="utf-8-sig") as file:
         writer = csv.DictWriter(file, fieldnames=fields)
