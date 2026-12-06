@@ -2,7 +2,9 @@ import csv
 import json
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
+from urllib.error import HTTPError, URLError
 from zoneinfo import ZoneInfo
 
 from bot import send_message
@@ -23,16 +25,28 @@ HISTORY_DAYS = 25
 AVERAGE_DAYS = 20
 MIN_HISTORY_DAYS = 10
 TOP_RESULTS = 5
-REQUEST_DELAY_SECONDS = 0.35
+HISTORY_WORKERS = 5
+REQUEST_TIMEOUT_SECONDS = 15
 TEHRAN = ZoneInfo("Asia/Tehran")
 
 
-def get_json(url):
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
-    )
-    with urllib.request.urlopen(request, timeout=40) as response:
-        return json.loads(response.read().decode("utf-8"))
+def get_json(url, attempts=1):
+    """Fetch JSON with a bounded timeout and optional retry for transient errors."""
+    last_error = None
+    for attempt in range(attempts):
+        request = urllib.request.Request(
+            url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(
+                request, timeout=REQUEST_TIMEOUT_SECONDS
+            ) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
+            last_error = error
+            if attempt + 1 < attempts:
+                time.sleep(attempt + 1)
+    raise RuntimeError(f"TSETMC request failed after {attempts} attempt(s): {last_error}")
 
 
 def number(value):
@@ -50,7 +64,6 @@ def market_volume(row):
             value = number(row.get(key))
             if value > 0:
                 return value
-    # Some API variants wrap quote fields in a nested object.
     for nested_key in ("closingPriceInfo", "instrument", "quote"):
         nested = row.get(nested_key)
         if isinstance(nested, dict):
@@ -93,12 +106,36 @@ def build_report(results, generated_at):
     return "\n".join(lines)
 
 
+def scan_one_history(item):
+    """Fetch and score one symbol's completed daily history."""
+    url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{item['code']}/{HISTORY_DAYS}"
+    history_data = get_json(url)
+    history = history_data.get("closingPriceDaily", [])
+    if not isinstance(history, list):
+        raise ValueError("Unexpected historical response format")
+    completed = [
+        row for row in history
+        if not item["today"] or str(row.get("dEven", "")) != item["today"]
+    ]
+    volumes = [number(row.get("qTotTran5J")) for row in completed]
+    average, ratio = calculate_volume_ratio(item["volume"], volumes)
+    if ratio is None:
+        return None
+    return {
+        "symbol": item["symbol"], "code": item["code"],
+        "current_volume": int(item["volume"]),
+        "average_volume_20d": round(average),
+        "volume_ratio": round(ratio, 2),
+        "change_percent": round((ratio - 1) * 100, 1)
+    }
+
+
 def scan_market():
     print("Bourse AI - Unusual Volume Scanner")
-    data = get_json(MARKET_URL)
+    data = get_json(MARKET_URL, attempts=3)
     rows = data.get("marketwatch", [])
     if not rows:
-        raise RuntimeError("TSETMC MarketWatch returned no symbols")
+        raise RuntimeError("TSETMC MarketWatch returned no symbols after 3 attempts")
 
     candidates = []
     for row in rows:
@@ -125,33 +162,21 @@ def scan_market():
         )
 
     results, failed = [], 0
-    for index, item in enumerate(candidates, 1):
-        try:
-            url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{item['code']}/{HISTORY_DAYS}"
-            history_data = get_json(url)
-            history = history_data.get("closingPriceDaily", [])
-            if not isinstance(history, list):
-                raise ValueError("Unexpected historical response format")
-            completed = [
-                row for row in history
-                if not item["today"] or str(row.get("dEven", "")) != item["today"]
-            ]
-            volumes = [number(row.get("qTotTran5J")) for row in completed]
-            average, ratio = calculate_volume_ratio(item["volume"], volumes)
-            if ratio is not None:
-                results.append({
-                    "symbol": item["symbol"], "code": item["code"],
-                    "current_volume": int(item["volume"]),
-                    "average_volume_20d": round(average),
-                    "volume_ratio": round(ratio, 2),
-                    "change_percent": round((ratio - 1) * 100, 1)
-                })
-        except Exception as error:
-            failed += 1
-            print(f"History error for {item['symbol']}: {str(error)[:160]}")
-        if index % 10 == 0:
-            print(f"Processed {index}/{len(candidates)}")
-        time.sleep(REQUEST_DELAY_SECONDS)
+    completed_count = 0
+    with ThreadPoolExecutor(max_workers=HISTORY_WORKERS) as executor:
+        futures = {executor.submit(scan_one_history, item): item for item in candidates}
+        for future in as_completed(futures):
+            item = futures[future]
+            try:
+                result = future.result()
+                if result is not None:
+                    results.append(result)
+            except Exception as error:
+                failed += 1
+                print(f"History error for {item['symbol']}: {str(error)[:160]}")
+            completed_count += 1
+            if completed_count % 10 == 0 or completed_count == len(candidates):
+                print(f"Processed {completed_count}/{len(candidates)}")
 
     results.sort(key=lambda item: item["volume_ratio"], reverse=True)
     return results, failed, len(candidates)
