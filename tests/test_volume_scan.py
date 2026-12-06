@@ -1,11 +1,14 @@
 import unittest
+import csv
+import os
+import tempfile
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from volume_scan import (
     build_report, calculate_volume_ratio, gregorian_to_jalali,
     is_eligible_company_stock,
-    jalali_datetime_text, market_volume, persian_number,
+    jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage,
 )
 
@@ -25,6 +28,29 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertFalse(is_eligible_company_stock({"flow": 18, "yVal": 303}))
         self.assertFalse(is_eligible_company_stock({"flow": 1}))
         self.assertFalse(is_eligible_company_stock({}))
+
+
+    def test_classification_audit_groups_codes_and_sample_symbols(self):
+        rows = [
+            {"flow": 1, "yVal": 300, "lVal18AFC": "نمادالف"},
+            {"flow": 1, "yVal": 300, "lVal18AFC": "نمادب"},
+            {"flow": 2, "yVal": 303, "lva": "صندوقالف"},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.getcwd()
+            try:
+                os.chdir(directory)
+                save_classification_audit(rows)
+                with open("asset_universe_audit.csv", encoding="utf-8-sig") as file:
+                    result = list(csv.DictReader(file))
+            finally:
+                os.chdir(previous)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]["flow"], "1")
+        self.assertEqual(result[0]["yVal"], "300")
+        self.assertEqual(result[0]["instrument_count"], "2")
+        self.assertIn("نمادالف", result[0]["sample_symbols"])
+        self.assertIn("صندوقالف", result[1]["sample_symbols"])
 
     def test_volume_ratio(self):
         average, ratio = calculate_volume_ratio(300, [100] * 20)
