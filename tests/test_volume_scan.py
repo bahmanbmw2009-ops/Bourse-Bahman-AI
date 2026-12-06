@@ -9,7 +9,7 @@ from volume_scan import (
     build_report, calculate_volume_ratio, gregorian_to_jalali,
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
-    to_persian_digits, volume_quality_flag, data_field_coverage,
+    to_persian_digits, volume_quality_flag, data_field_coverage, save_reports,
 )
 
 
@@ -158,6 +158,35 @@ class VolumeScannerTests(unittest.TestCase):
             "total": 2, "close_price": 2,
             "price_change_percent": 1, "trade_value": 1,
         })
+
+    def test_save_reports_exports_asset_category_label(self):
+        sample = {
+            "symbol": "نماد",
+            "code": "123",
+            "asset_category": "common_stock",
+            "asset_category_label": "سهام عادی",
+            "current_volume": 200,
+            "average_volume_20d": 100,
+            "volume_ratio": 2.0,
+            "volume_increase_percent": 100.0,
+            "close_price": 1200,
+            "price_change_percent": 2.0,
+            "trade_value": 240000,
+            "quality_flag": "عادی",
+        }
+        generated = datetime(2026, 12, 6, 16, 15, tzinfo=ZoneInfo("Asia/Tehran"))
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.getcwd()
+            try:
+                os.chdir(directory)
+                save_reports([sample], generated)
+                with open("volume_report.csv", encoding="utf-8-sig", newline="") as file:
+                    rows = list(csv.DictReader(file))
+            finally:
+                os.chdir(previous)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["asset_category_label"], "سهام عادی")
+        self.assertEqual(rows[0]["generated_at_jalali"], "۱۴۰۵/۰۹/۱۵ - ۱۶:۱۵")
 
     def test_empty_report_is_explained(self):
         report = build_report([], datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")))
