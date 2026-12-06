@@ -57,7 +57,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(gregorian_to_jalali(2026, 12, 6), (1405, 9, 15))
         self.assertEqual(jalali_datetime_text(datetime(2026, 12, 6, 16, 15, tzinfo=ZoneInfo("Asia/Tehran"))), "۱۴۰۵/۰۹/۱۵ - ۱۶:۱۵")
 
-    def test_report_labels_volume_increase_not_price_change(self):
+    def test_report_includes_volume_price_change_and_traded_value(self):
         report = build_report(
             [{
                 "symbol": "نماد",
@@ -75,7 +75,6 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("حجم: ۳۰۰", report)
         self.assertIn("تغییر قیمت پایانی: +۵٫۲۵٪", report)
         self.assertIn("ارزش معاملات: ۱٬۲۵۰٬۰۰۰ ریال", report)
-        self.assertNotIn("تغییر قیمت", report)
         self.assertNotIn("اختلاف:", report)
 
     def test_empty_report_is_explained(self):
