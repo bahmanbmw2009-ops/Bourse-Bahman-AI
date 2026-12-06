@@ -16,13 +16,13 @@ from volume_scan import (
 class VolumeScannerTests(unittest.TestCase):
     def test_only_tse_and_farabourse_ordinary_shares_are_eligible(self):
         self.assertTrue(is_eligible_company_stock({"flow": 1, "yVal": 300}))
-        self.assertTrue(is_eligible_company_stock({"flow": 2, "yval": "300"}))
+        self.assertTrue(is_eligible_company_stock({"flow": 2, "yval": "303"}))
         self.assertTrue(is_eligible_company_stock({
             "instrument": {"flow": 2, "yVal": 300}
         }))
         # Rights, funds, bonds/derivatives and base/other markets are excluded.
         self.assertFalse(is_eligible_company_stock({"flow": 1, "yVal": 301}))
-        self.assertFalse(is_eligible_company_stock({"flow": 2, "yVal": 303}))
+        self.assertFalse(is_eligible_company_stock({"flow": 2, "yVal": 300}))
         self.assertFalse(is_eligible_company_stock({"flow": 3, "yVal": 300}))
         self.assertFalse(is_eligible_company_stock({"flow": 4, "yVal": 300}))
         self.assertFalse(is_eligible_company_stock({"flow": 18, "yVal": 303}))
@@ -33,15 +33,23 @@ class VolumeScannerTests(unittest.TestCase):
     def test_verified_asset_category_registry(self):
         self.assertEqual(instrument_classification_pair({"flow": 1, "yVal": 300}), "1:300")
         self.assertEqual(classify_instrument({"flow": 1, "yVal": 300}), "common_stock")
-        self.assertEqual(classify_instrument({"flow": 2, "yVal": 300}), "common_stock")
+        self.assertEqual(classify_instrument({"flow": 2, "yVal": 303}), "common_stock")
         # Unmapped classes must remain excluded until live TSETMC codes are verified.
         self.assertIsNone(classify_instrument({"flow": 1, "yVal": 301}))
-        self.assertIsNone(classify_instrument({"flow": 2, "yVal": 303}))
+        self.assertIsNone(classify_instrument({"flow": 2, "yVal": 300}))
         self.assertIsNone(classify_instrument({"flow": 1}))
         self.assertEqual(
             classify_instrument({"instrument": {"flow": 2, "yVal": 300}}),
             "common_stock",
         )
+        self.assertEqual(classify_instrument({"flow": 1, "yVal": 400}), "rights")
+        self.assertEqual(classify_instrument({"flow": 2, "yVal": 403}), "rights")
+        self.assertEqual(classify_instrument({"flow": 4, "yVal": 404}), "rights")
+        self.assertEqual(classify_instrument({"flow": 7, "yVal": 380}), "gold_fund")
+        self.assertEqual(classify_instrument({"flow": 1, "yVal": 305}), "investment_fund")
+        self.assertEqual(classify_instrument({"flow": 2, "yVal": 305}), "investment_fund")
+        self.assertIsNone(classify_instrument({"flow": 1, "yVal": 301}))
+
 
     def test_classification_audit_groups_codes_and_sample_symbols(self):
         rows = [

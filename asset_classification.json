@@ -4,28 +4,40 @@
   "categories": {
     "common_stock": {
       "label_fa": "سهام عادی",
-      "codes": ["1:300", "2:300"],
-      "verification": "existing scanner rule; TSE and FaraBourse ordinary shares"
+      "codes": [
+        "1:300",
+        "2:303"
+      ],
+      "verification": "TSETMC YVal registry: 300=TSE stock, 303=FaraBourse stock; confirmed against live MarketWatch counts"
     },
     "rights": {
       "label_fa": "حق‌تقدم",
-      "codes": [],
-      "verification": "pending live TSETMC audit; do not guess"
+      "codes": [
+        "1:400",
+        "2:403",
+        "4:404"
+      ],
+      "verification": "TSETMC YVal registry: 400=TSE rights, 403=FaraBourse rights, 404=base-market rights"
     },
     "gold_fund": {
       "label_fa": "صندوق طلا",
-      "codes": [],
-      "verification": "pending live TSETMC audit; do not guess"
+      "codes": [
+        "7:380"
+      ],
+      "verification": "Live MarketWatch audit: flow=7/yVal=380 includes multiple known gold-fund symbols (طلا، رزگلد، گلدیس); revalidate periodically"
     },
     "investment_fund": {
       "label_fa": "صندوق سرمایه‌گذاری",
-      "codes": [],
-      "verification": "pending live TSETMC audit; do not guess"
+      "codes": [
+        "1:305",
+        "2:305"
+      ],
+      "verification": "TSETMC YVal registry identifies 305 as equity investment fund; exact live MarketWatch pairs observed"
     },
     "fixed_income_fund": {
       "label_fa": "صندوق درآمد ثابت",
       "codes": [],
-      "verification": "pending live TSETMC audit; do not guess"
+      "verification": "Not yet reliably separable from other fund units using the verified flow:yVal pair alone; keep disabled until instrument metadata is checked"
     }
   }
 }
