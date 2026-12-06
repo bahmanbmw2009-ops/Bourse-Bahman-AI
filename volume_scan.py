@@ -109,30 +109,61 @@ def number(value):
         return 0.0
 
 
-def is_eligible_company_stock(row):
-    """Allow only ordinary shares (yVal=300) listed on TSE or FaraBourse."""
+def instrument_classification_pair(row):
+    """Return the observed flow:yVal pair, including nested schema variants."""
     sources = [row]
     for key in ("instrument", "closingPriceInfo", "quote"):
         nested = row.get(key)
         if isinstance(nested, dict):
             sources.append(nested)
-
-    flow = None
-    asset_type = None
+    flow = asset_type = None
     for source in sources:
         if flow is None:
             for key in ("flow", "Flow"):
-                if key in source and source.get(key) not in (None, ""):
-                    flow = number(source.get(key))
+                if source.get(key) not in (None, ""):
+                    flow = int(number(source.get(key)))
                     break
         if asset_type is None:
             for key in ("yVal", "yval", "YVal"):
-                if key in source and source.get(key) not in (None, ""):
-                    asset_type = number(source.get(key))
+                if source.get(key) not in (None, ""):
+                    asset_type = int(number(source.get(key)))
                     break
+    if flow is None or asset_type is None:
+        return None
+    return f"{flow}:{asset_type}"
 
-    # Fail closed: missing/unknown metadata must not enter the company-stock scan.
-    return flow in (1, 2) and asset_type == 300
+
+def load_asset_classification():
+    """Load only explicitly verified flow:yVal mappings; unknown pairs stay excluded."""
+    with open("asset_classification.json", encoding="utf-8") as file:
+        config = json.load(file)
+    mapping = {}
+    for category, definition in config.get("categories", {}).items():
+        for pair in definition.get("codes", []):
+            mapping[str(pair)] = category
+    return config, mapping
+
+
+def classify_instrument(row, mapping=None):
+    """Map an instrument only when its exact TSETMC code pair is verified."""
+    if mapping is None:
+        _, mapping = load_asset_classification()
+    pair = instrument_classification_pair(row)
+    return mapping.get(pair)
+
+
+def selected_asset_categories():
+    """Read comma-separated category selection; default to ordinary shares."""
+    raw = __import__("os").environ.get("ASSET_CATEGORIES", "common_stock").strip()
+    if raw.lower() == "all":
+        config, _ = load_asset_classification()
+        return set(config.get("categories", {}))
+    return {item.strip() for item in raw.split(",") if item.strip()}
+
+
+def is_eligible_company_stock(row):
+    """Compatibility helper: only verified ordinary shares are eligible."""
+    return classify_instrument(row) == "common_stock"
 
 
 def market_volume(row):
@@ -247,6 +278,7 @@ def scan_one_history(item):
         return None
     return {
         "symbol": item["symbol"], "code": item["code"],
+        "asset_category": item.get("asset_category", "common_stock"),
         "current_volume": int(item["volume"]),
         "average_volume_20d": round(average),
         "volume_ratio": round(ratio, 2),
@@ -301,6 +333,9 @@ def scan_market():
     save_classification_audit(rows)
 
     candidates = []
+    selected_categories = selected_asset_categories()
+    config, category_mapping = load_asset_classification()
+    category_labels = {key: value.get("label_fa", key) for key, value in config.get("categories", {}).items()}
     excluded_instrument_types = 0
     classification_counts = {}
     for row in rows:
@@ -309,7 +344,8 @@ def scan_market():
             str(row.get("yVal", "missing"))
         )
         classification_counts[classification] = classification_counts.get(classification, 0) + 1
-        if not is_eligible_company_stock(row):
+        asset_category = classify_instrument(row, category_mapping)
+        if asset_category not in selected_categories:
             excluded_instrument_types += 1
             continue
         code = row.get("insCode") or row.get("inscode")
@@ -318,6 +354,8 @@ def scan_market():
             close_price, price_change_percent, trade_value = market_price_and_value(row)
             candidates.append({
                 "code": str(code),
+                "asset_category": asset_category,
+                "asset_category_label": category_labels.get(asset_category, asset_category),
                 "symbol": row.get("lVal18AFC") or row.get("lva") or row.get("lVal30") or row.get("lvc") or str(code),
                 "volume": volume,
                 "close_price": close_price,
@@ -328,6 +366,7 @@ def scan_market():
     eligible_company_count = len(candidates)
     candidates.sort(key=lambda item: item["volume"], reverse=True)
     candidates = candidates[:MAX_SYMBOLS]
+    print(f"Selected asset categories: {', '.join(sorted(selected_categories))}")
     print(
         f"Received {len(rows)} symbols; excluded {excluded_instrument_types} "
         f"non-company instruments; eligible shares with volume {eligible_company_count}; "
@@ -384,7 +423,7 @@ def data_field_coverage(results):
 
 def save_reports(results, generated_at):
     fields = [
-        "symbol", "code", "current_volume", "average_volume_20d",
+        "symbol", "code", "asset_category", "current_volume", "average_volume_20d",
         "volume_ratio", "volume_increase_percent", "close_price",
         "price_change_percent", "trade_value", "quality_flag", "generated_at_jalali"
     ]
