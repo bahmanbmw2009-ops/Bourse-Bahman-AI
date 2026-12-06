@@ -2,7 +2,11 @@ import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from volume_scan import build_report, calculate_volume_ratio, market_volume, volume_quality_flag
+from volume_scan import (
+    build_report, calculate_volume_ratio, gregorian_to_jalali,
+    jalali_datetime_text, market_volume, persian_number,
+    to_persian_digits, volume_quality_flag,
+)
 
 
 class VolumeScannerTests(unittest.TestCase):
@@ -33,6 +37,15 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(volume_quality_flag(26.4), "جهش بسیار بالا")
         self.assertEqual(volume_quality_flag(3.0), "عادی")
 
+    def test_persian_digits_and_numbers(self):
+        self.assertEqual(to_persian_digits("2026/12/06"), "۲۰۲۶/۱۲/۰۶")
+        self.assertEqual(persian_number(1234567), "۱٬۲۳۴٬۵۶۷")
+        self.assertEqual(persian_number(3.25, 2), "۳٫۲۵")
+
+    def test_gregorian_to_jalali_date(self):
+        self.assertEqual(gregorian_to_jalali(2026, 12, 6), (1405, 9, 15))
+        self.assertEqual(jalali_datetime_text(datetime(2026, 12, 6, 16, 15, tzinfo=ZoneInfo("Asia/Tehran"))), "۱۴۰۵/۰۹/۱۵ - ۱۶:۱۵")
+
     def test_report_labels_volume_increase_not_price_change(self):
         report = build_report(
             [{
@@ -44,7 +57,9 @@ class VolumeScannerTests(unittest.TestCase):
             }],
             datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
         )
-        self.assertIn("افزایش حجم نسبت به میانگین: +200.0%", report)
+        self.assertIn("افزایش حجم نسبت به میانگین: +۲۰۰٫۰٪", report)
+        self.assertIn("زمان تهیه: ۱۴۰۵/۰۹/۱۰ - ۰۰:۰۰", report)
+        self.assertIn("حجم: ۳۰۰", report)
         self.assertNotIn("تغییر قیمت", report)
         self.assertNotIn("اختلاف:", report)
 
