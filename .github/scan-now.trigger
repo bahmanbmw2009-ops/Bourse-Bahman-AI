@@ -1,1 +1,1 @@
-Isolated live scan trigger, updated 2026-12-06 after adding asset classification audit.
+Live scan requested after category framework update: 91cadb9e61fcd7b364f0d7d369f2e5291f1fda4c
