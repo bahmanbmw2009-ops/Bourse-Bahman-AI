@@ -65,6 +65,7 @@ class VolumeScannerTests(unittest.TestCase):
                 "average_volume_20d": 100,
                 "volume_ratio": 3.0,
                 "volume_increase_percent": 200.0,
+                "close_price": 12500,
                 "price_change_percent": 5.25,
                 "trade_value": 1250000,
             }],
@@ -73,6 +74,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("افزایش حجم نسبت به میانگین: +۲۰۰٫۰٪", report)
         self.assertIn("زمان تهیه: ۱۴۰۵/۰۹/۱۰ - ۰۰:۰۰", report)
         self.assertIn("حجم: ۳۰۰", report)
+        self.assertIn("قیمت پایانی: ۱۲٬۵۰۰ ریال", report)
         self.assertIn("تغییر قیمت پایانی: +۵٫۲۵٪", report)
         self.assertIn("ارزش معاملات: ۱٬۲۵۰٬۰۰۰ ریال", report)
         self.assertNotIn("اختلاف:", report)
