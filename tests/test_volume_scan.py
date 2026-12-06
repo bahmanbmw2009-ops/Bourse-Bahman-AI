@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from volume_scan import (
     build_report, calculate_volume_ratio, gregorian_to_jalali,
-    is_eligible_company_stock,
+    is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage,
 )
@@ -29,6 +29,19 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertFalse(is_eligible_company_stock({"flow": 1}))
         self.assertFalse(is_eligible_company_stock({}))
 
+
+    def test_verified_asset_category_registry(self):
+        self.assertEqual(instrument_classification_pair({"flow": 1, "yVal": 300}), "1:300")
+        self.assertEqual(classify_instrument({"flow": 1, "yVal": 300}), "common_stock")
+        self.assertEqual(classify_instrument({"flow": 2, "yVal": 300}), "common_stock")
+        # Unmapped classes must remain excluded until live TSETMC codes are verified.
+        self.assertIsNone(classify_instrument({"flow": 1, "yVal": 301}))
+        self.assertIsNone(classify_instrument({"flow": 2, "yVal": 303}))
+        self.assertIsNone(classify_instrument({"flow": 1}))
+        self.assertEqual(
+            classify_instrument({"instrument": {"flow": 2, "yVal": 300}}),
+            "common_stock",
+        )
 
     def test_classification_audit_groups_codes_and_sample_symbols(self):
         rows = [
