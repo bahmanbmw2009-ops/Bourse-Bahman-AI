@@ -127,6 +127,31 @@ def market_volume(row):
     return 0.0
 
 
+def market_price_and_value(row):
+    """Extract verified closing-price, previous-close and traded-value fields."""
+    sources = [row]
+    for key in ("closingPriceInfo", "instrument", "quote"):
+        nested = row.get(key)
+        if isinstance(nested, dict):
+            sources.append(nested)
+
+    def first_positive(keys):
+        for source in sources:
+            for key in keys:
+                value = number(source.get(key))
+                if value > 0:
+                    return value
+        return None
+
+    close_price = first_positive(("pClosing", "pc"))
+    previous_close = first_positive(("py", "priceYesterday"))
+    trade_value = first_positive(("qTotCap",))
+    change_percent = None
+    if close_price is not None and previous_close is not None:
+        change_percent = (close_price - previous_close) / previous_close * 100
+    return close_price, change_percent, trade_value
+
+
 def calculate_volume_ratio(current_volume, historical_volumes):
     """Return (average, ratio) using completed historical sessions only."""
     usable = [number(value) for value in historical_volumes if number(value) > 0]
@@ -164,6 +189,12 @@ def build_report(results, generated_at):
             f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
             f"افزایش حجم نسبت به میانگین: {persian_number(item['volume_increase_percent'], 1, signed=True)}٪"
         )
+        if item.get("price_change_percent") is not None:
+            lines.append(
+                f"   تغییر قیمت پایانی: {persian_number(item['price_change_percent'], 2, signed=True)}٪"
+            )
+        if item.get("trade_value") is not None:
+            lines.append(f"   ارزش معاملات: {persian_number(item['trade_value'])} ریال")
         flag = item.get("quality_flag") or volume_quality_flag(item["volume_ratio"])
         if flag != "عادی":
             lines.append(f"   ⚠️ برچسب کنترل کیفیت: {flag}")
@@ -192,6 +223,12 @@ def scan_one_history(item):
         "average_volume_20d": round(average),
         "volume_ratio": round(ratio, 2),
         "volume_increase_percent": round((ratio - 1) * 100, 1),
+        "close_price": item.get("close_price"),
+        "price_change_percent": (
+            round(item["price_change_percent"], 2)
+            if item.get("price_change_percent") is not None else None
+        ),
+        "trade_value": item.get("trade_value"),
         "quality_flag": volume_quality_flag(ratio)
     }
 
@@ -208,10 +245,14 @@ def scan_market():
         code = row.get("insCode") or row.get("inscode")
         volume = market_volume(row)
         if code and volume > 0:
+            close_price, price_change_percent, trade_value = market_price_and_value(row)
             candidates.append({
                 "code": str(code),
                 "symbol": row.get("lVal18AFC") or row.get("lva") or row.get("lVal30") or row.get("lvc") or str(code),
                 "volume": volume,
+                "close_price": close_price,
+                "price_change_percent": price_change_percent,
+                "trade_value": trade_value,
                 "today": str(row.get("dEven") or "")
             })
     candidates.sort(key=lambda item: item["volume"], reverse=True)
@@ -251,7 +292,8 @@ def scan_market():
 def save_reports(results, generated_at):
     fields = [
         "symbol", "code", "current_volume", "average_volume_20d",
-        "volume_ratio", "volume_increase_percent", "quality_flag", "generated_at_jalali"
+        "volume_ratio", "volume_increase_percent", "close_price",
+        "price_change_percent", "trade_value", "quality_flag", "generated_at_jalali"
     ]
     with open("volume_report.csv", "w", newline="", encoding="utf-8-sig") as file:
         writer = csv.DictWriter(file, fieldnames=fields)
