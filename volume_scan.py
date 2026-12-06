@@ -287,11 +287,13 @@ def scan_market():
                 "trade_value": trade_value,
                 "today": str(row.get("dEven") or "")
             })
+    eligible_company_count = len(candidates)
     candidates.sort(key=lambda item: item["volume"], reverse=True)
     candidates = candidates[:MAX_SYMBOLS]
     print(
         f"Received {len(rows)} symbols; excluded {excluded_instrument_types} "
-        f"non-company instruments; checking {len(candidates)} TSE/FaraBourse shares by volume"
+        f"non-company instruments; eligible shares with volume {eligible_company_count}; "
+        f"historical checks {len(candidates)} (cap {MAX_SYMBOLS})"
     )
     if not candidates:
         sample = rows[0] if rows else {}
@@ -356,7 +358,6 @@ def main():
     generated_at = datetime.now(TEHRAN)
     results, failed, checked = scan_market()
     save_reports(results, generated_at)
-    send_message(build_report(results, generated_at))
     print(f"Checked: {checked}; ranked: {len(results)}; failed history requests: {failed}")
     coverage = data_field_coverage(results)
     print(
@@ -365,7 +366,9 @@ def main():
         f"price change {coverage['price_change_percent']}/{coverage['total']}; "
         f"traded value {coverage['trade_value']}/{coverage['total']}"
     )
-    print("CSV/TXT reports saved; Telegram message sent.")
+    print("CSV/TXT reports saved.")
+    send_message(build_report(results, generated_at))
+    print("Telegram message sent.")
 
 
 if __name__ == "__main__":
