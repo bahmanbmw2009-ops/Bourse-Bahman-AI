@@ -1,1 +1,1 @@
-Controlled live validation trigger. This file is intentionally retained.
+Isolated live scan trigger, updated 2026-12-06.
