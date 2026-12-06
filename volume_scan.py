@@ -145,7 +145,7 @@ def market_price_and_value(row):
 
     close_price = first_positive(("pClosing", "pc"))
     previous_close = first_positive(("py", "priceYesterday"))
-    trade_value = first_positive(("qTotCap",))
+    trade_value = first_positive(("qTotCap", "qtc"))
     change_percent = None
     if close_price is not None and previous_close is not None:
         change_percent = (close_price - previous_close) / previous_close * 100
