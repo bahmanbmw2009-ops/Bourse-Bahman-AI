@@ -100,7 +100,7 @@ def build_report(results, generated_at):
         lines.append(
             f"   میانگین: {item['average_volume_20d']:,} | "
             f"چندبرابر: {item['volume_ratio']:.2f}x | "
-            f"اختلاف: {item['change_percent']:+.1f}%"
+            f"افزایش حجم نسبت به میانگین: {item['volume_increase_percent']:+.1f}%"
         )
     lines.extend(["", "⚠️ این گزارش صرفاً غربالگری حجم است، نه سیگنال خرید یا فروش."])
     return "\n".join(lines)
@@ -185,7 +185,7 @@ def scan_market():
 def save_reports(results, generated_at):
     fields = [
         "symbol", "code", "current_volume", "average_volume_20d",
-        "volume_ratio", "change_percent"
+        "volume_ratio", "volume_increase_percent"
     ]
     with open("volume_report.csv", "w", newline="", encoding="utf-8-sig") as file:
         writer = csv.DictWriter(file, fieldnames=fields)
