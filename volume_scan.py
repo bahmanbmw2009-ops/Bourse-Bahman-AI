@@ -425,7 +425,7 @@ def data_field_coverage(results):
 
 def save_reports(results, generated_at):
     fields = [
-        "symbol", "code", "asset_category", "current_volume", "average_volume_20d",
+        "symbol", "code", "asset_category", "asset_category_label", "current_volume", "average_volume_20d",
         "volume_ratio", "volume_increase_percent", "close_price",
         "price_change_percent", "trade_value", "quality_flag", "generated_at_jalali"
     ]
