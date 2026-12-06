@@ -291,6 +291,17 @@ def scan_market():
     return results, failed, len(candidates)
 
 
+def data_field_coverage(results):
+    """Count populated V2 market fields to validate live API coverage."""
+    total = len(results)
+    return {
+        "total": total,
+        "close_price": sum(item.get("close_price") is not None for item in results),
+        "price_change_percent": sum(item.get("price_change_percent") is not None for item in results),
+        "trade_value": sum(item.get("trade_value") is not None for item in results),
+    }
+
+
 def save_reports(results, generated_at):
     fields = [
         "symbol", "code", "current_volume", "average_volume_20d",
@@ -314,6 +325,13 @@ def main():
     save_reports(results, generated_at)
     send_message(build_report(results, generated_at))
     print(f"Checked: {checked}; ranked: {len(results)}; failed history requests: {failed}")
+    coverage = data_field_coverage(results)
+    print(
+        "V2 field coverage: "
+        f"closing price {coverage['close_price']}/{coverage['total']}; "
+        f"price change {coverage['price_change_percent']}/{coverage['total']}; "
+        f"traded value {coverage['trade_value']}/{coverage['total']}"
+    )
     print("CSV/TXT reports saved; Telegram message sent.")
 
 
