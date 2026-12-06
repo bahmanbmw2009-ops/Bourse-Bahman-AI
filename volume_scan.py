@@ -189,6 +189,8 @@ def build_report(results, generated_at):
             f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
             f"افزایش حجم نسبت به میانگین: {persian_number(item['volume_increase_percent'], 1, signed=True)}٪"
         )
+        if item.get("close_price") is not None:
+            lines.append(f"   قیمت پایانی: {persian_number(item['close_price'])} ریال")
         if item.get("price_change_percent") is not None:
             lines.append(
                 f"   تغییر قیمت پایانی: {persian_number(item['price_change_percent'], 2, signed=True)}٪"
