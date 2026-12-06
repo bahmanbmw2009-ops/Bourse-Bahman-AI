@@ -1,6 +1,12 @@
 name: Daily Bourse Bahman AI Volume Report
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "volume_scan.py"
+      - "tests/**"
+      - ".github/workflows/daily-volume-report.yml"
   workflow_dispatch:
   schedule:
     # 12:45 UTC = 16:15 Tehran; Saturday through Wednesday
