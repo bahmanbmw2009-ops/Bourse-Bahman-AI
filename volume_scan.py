@@ -143,7 +143,7 @@ def market_price_and_value(row):
                     return value
         return None
 
-    close_price = first_positive(("pClosing", "pc"))
+    close_price = first_positive(("pClosing", "pcl", "pc"))
     previous_close = first_positive(("py", "priceYesterday"))
     trade_value = first_positive(("qTotCap", "qtc"))
     change_percent = None
