@@ -10,6 +10,7 @@ Automated Iranian stock-market volume screening using public TSETMC market data.
 - Compares current session volume with up to 20 completed previous sessions.
 - Requires at least 10 usable historical sessions before ranking a symbol.
 - Creates `volume_report.csv` and `volume_report.txt`, then sends the top five results to Telegram.
+- Saves `asset_universe_audit.csv` with the observed TSETMC `flow`/`yVal` combinations and sample symbols. This supports verified classification of rights and fund types without guessing code meanings.
 - Logs the number of received symbols, excluded instruments, eligible shares, historical checks, failed history requests, and live coverage of price/change/traded-value fields before Telegram delivery.
 
 The ratio is today's traded volume divided by the average volume of prior completed sessions. A 2.0x ratio means twice the historical average. A 100% increase means today's volume is double the historical average. Extreme ratios are flagged for data review, not silently discarded. This is a screening report, not a buy/sell signal.
