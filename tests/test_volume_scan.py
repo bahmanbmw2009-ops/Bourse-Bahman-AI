@@ -128,6 +128,8 @@ class VolumeScannerTests(unittest.TestCase):
         report = build_report(
             [{
                 "symbol": "نماد",
+                "asset_category": "gold_fund",
+                "asset_category_label": "صندوق طلا",
                 "current_volume": 300,
                 "average_volume_20d": 100,
                 "volume_ratio": 3.0,
@@ -140,6 +142,7 @@ class VolumeScannerTests(unittest.TestCase):
         )
         self.assertIn("افزایش حجم نسبت به میانگین: +۲۰۰٫۰٪", report)
         self.assertIn("زمان تهیه: ۱۴۰۵/۰۹/۱۰ - ۰۰:۰۰", report)
+        self.assertIn("صندوق طلا", report)
         self.assertIn("حجم: ۳۰۰", report)
         self.assertIn("قیمت پایانی: ۱۲٬۵۰۰ ریال", report)
         self.assertIn("تغییر قیمت پایانی: +۵٫۲۵٪", report)
