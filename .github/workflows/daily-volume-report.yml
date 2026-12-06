@@ -1,9 +1,6 @@
 name: Daily Bourse Bahman AI Volume Report
 
 on:
-  push:
-    paths:
-      - '.github/scan-now.trigger'
   workflow_dispatch:
   schedule:
     # 12:45 UTC = 16:15 Tehran; Saturday through Wednesday
