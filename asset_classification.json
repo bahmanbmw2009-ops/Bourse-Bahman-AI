@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "mapping_policy": "exact_flow_yVal_pair_only",
+  "categories": {
+    "common_stock": {
+      "label_fa": "سهام عادی",
+      "codes": ["1:300", "2:300"],
+      "verification": "existing scanner rule; TSE and FaraBourse ordinary shares"
+    },
+    "rights": {
+      "label_fa": "حق‌تقدم",
+      "codes": [],
+      "verification": "pending live TSETMC audit; do not guess"
+    },
+    "gold_fund": {
+      "label_fa": "صندوق طلا",
+      "codes": [],
+      "verification": "pending live TSETMC audit; do not guess"
+    },
+    "investment_fund": {
+      "label_fa": "صندوق سرمایه‌گذاری",
+      "codes": [],
+      "verification": "pending live TSETMC audit; do not guess"
+    },
+    "fixed_income_fund": {
+      "label_fa": "صندوق درآمد ثابت",
+      "codes": [],
+      "verification": "pending live TSETMC audit; do not guess"
+    }
+  }
+}
