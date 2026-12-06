@@ -18,7 +18,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertTrue(is_eligible_company_stock({"flow": 1, "yVal": 300}))
         self.assertTrue(is_eligible_company_stock({"flow": 2, "yval": "303"}))
         self.assertTrue(is_eligible_company_stock({
-            "instrument": {"flow": 2, "yVal": 300}
+            "instrument": {"flow": 2, "yVal": 303}
         }))
         # Rights, funds, bonds/derivatives and base/other markets are excluded.
         self.assertFalse(is_eligible_company_stock({"flow": 1, "yVal": 301}))
