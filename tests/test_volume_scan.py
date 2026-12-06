@@ -28,6 +28,21 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(market_volume({"instrument": {"volume": 3500}}), 3500)
         self.assertEqual(market_volume({"qTotTran5J": 0, "tvol": 500}), 500)
 
+    def test_report_labels_volume_increase_not_price_change(self):
+        report = build_report(
+            [{
+                "symbol": "نماد",
+                "current_volume": 300,
+                "average_volume_20d": 100,
+                "volume_ratio": 3.0,
+                "volume_increase_percent": 200.0,
+            }],
+            datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
+        )
+        self.assertIn("افزایش حجم نسبت به میانگین: +200.0%", report)
+        self.assertNotIn("تغییر قیمت", report)
+        self.assertNotIn("اختلاف:", report)
+
     def test_empty_report_is_explained(self):
         report = build_report([], datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")))
         self.assertIn("پیدا نشد", report)
