@@ -25,6 +25,17 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(average, 100)
         self.assertEqual(ratio, 2)
 
+    def test_market_price_and_value_fields(self):
+        from volume_scan import market_price_and_value
+        close, change, value = market_price_and_value({
+            "pClosing": 1100, "py": 1000, "qTotCap": 2500000
+        })
+        self.assertEqual(close, 1100)
+        self.assertAlmostEqual(change, 10.0)
+        self.assertEqual(value, 2500000)
+        self.assertEqual(market_price_and_value({"pc": 900, "py": 1000}), (900, -10.0, None))
+        self.assertEqual(market_price_and_value({}), (None, None, None))
+
     def test_market_volume_supports_tsetmc_schema_variants(self):
         self.assertEqual(market_volume({"qTotTran5J": "1250"}), 1250)
         self.assertEqual(market_volume({"tvol": 2400}), 2400)
@@ -54,12 +65,16 @@ class VolumeScannerTests(unittest.TestCase):
                 "average_volume_20d": 100,
                 "volume_ratio": 3.0,
                 "volume_increase_percent": 200.0,
+                "price_change_percent": 5.25,
+                "trade_value": 1250000,
             }],
             datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
         )
         self.assertIn("افزایش حجم نسبت به میانگین: +۲۰۰٫۰٪", report)
         self.assertIn("زمان تهیه: ۱۴۰۵/۰۹/۱۰ - ۰۰:۰۰", report)
         self.assertIn("حجم: ۳۰۰", report)
+        self.assertIn("تغییر قیمت پایانی: +۵٫۲۵٪", report)
+        self.assertIn("ارزش معاملات: ۱٬۲۵۰٬۰۰۰ ریال", report)
         self.assertNotIn("تغییر قیمت", report)
         self.assertNotIn("اختلاف:", report)
 
