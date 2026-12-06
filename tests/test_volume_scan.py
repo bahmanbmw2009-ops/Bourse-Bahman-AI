@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from volume_scan import build_report, calculate_volume_ratio, market_volume
+from volume_scan import build_report, calculate_volume_ratio, market_volume, volume_quality_flag
 
 
 class VolumeScannerTests(unittest.TestCase):
@@ -27,6 +27,11 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(market_volume({"qTotTran5J": 0, "qtj": 1334}), 1334)
         self.assertEqual(market_volume({"instrument": {"volume": 3500}}), 3500)
         self.assertEqual(market_volume({"qTotTran5J": 0, "tvol": 500}), 500)
+
+    def test_extreme_volume_ratios_are_flagged_not_removed(self):
+        self.assertEqual(volume_quality_flag(3614.06), "نیازمند بررسی داده")
+        self.assertEqual(volume_quality_flag(26.4), "جهش بسیار بالا")
+        self.assertEqual(volume_quality_flag(3.0), "عادی")
 
     def test_report_labels_volume_increase_not_price_change(self):
         report = build_report(
