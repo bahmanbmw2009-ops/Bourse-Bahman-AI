@@ -132,7 +132,7 @@ def is_eligible_company_stock(row):
                     break
 
     # Fail closed: missing/unknown metadata must not enter the company-stock scan.
-    return (flow == 1 and asset_type == 300) or (flow == 2 and asset_type == 303)
+    return flow in (1, 2) and asset_type == 300
 
 
 def market_volume(row):
