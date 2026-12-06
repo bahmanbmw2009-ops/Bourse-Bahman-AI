@@ -126,7 +126,7 @@ def scan_one_history(item):
         "current_volume": int(item["volume"]),
         "average_volume_20d": round(average),
         "volume_ratio": round(ratio, 2),
-        "change_percent": round((ratio - 1) * 100, 1)
+        "volume_increase_percent": round((ratio - 1) * 100, 1)
     }
 
 
