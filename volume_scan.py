@@ -80,7 +80,7 @@ def persian_number(value, decimals=0, signed=False):
         rendered = f"{value:+,.{decimals}f}" if signed else f"{value:,.{decimals}f}"
     else:
         rendered = f"{value:+,.0f}" if signed else f"{value:,.0f}"
-    return to_persian_digits(rendered).replace(",", "٬")
+    return to_persian_digits(rendered).replace(",", "٬").replace(".", "٫")
 
 
 def get_json(url, attempts=1):
