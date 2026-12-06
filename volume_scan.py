@@ -261,6 +261,35 @@ def scan_one_history(item):
     }
 
 
+
+def save_classification_audit(rows):
+    """Save observed TSETMC asset classification codes without guessing their meaning."""
+    groups = {}
+    for row in rows:
+        flow = row.get("flow", row.get("Flow", "missing"))
+        asset_type = row.get("yVal", row.get("yval", row.get("YVal", "missing")))
+        key = (str(flow), str(asset_type))
+        group = groups.setdefault(key, {"count": 0, "symbols": []})
+        group["count"] += 1
+        symbol = (
+            row.get("lVal18AFC") or row.get("lva")
+            or row.get("lVal30") or row.get("lvc") or row.get("insCode", "")
+        )
+        if symbol and len(group["symbols"]) < 8 and str(symbol) not in group["symbols"]:
+            group["symbols"].append(str(symbol))
+    with open("asset_universe_audit.csv", "w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.writer(file)
+        writer.writerow(["flow", "yVal", "instrument_count", "sample_symbols"])
+        for (flow, asset_type), group in sorted(
+            groups.items(), key=lambda item: item[1]["count"], reverse=True
+        ):
+            writer.writerow([
+                flow, asset_type, group["count"], " | ".join(group["symbols"])
+            ])
+    print(f"Asset classification audit saved: {len(groups)} distinct flow/yVal combinations")
+
+
+
 def scan_market():
     print("Bourse AI - Unusual Volume Scanner")
     print(f"Historical scan config: {MAX_SYMBOLS} symbols, {HISTORY_WORKERS} workers, {REQUEST_TIMEOUT_SECONDS}s request timeout")
@@ -268,6 +297,8 @@ def scan_market():
     rows = data.get("marketwatch", [])
     if not rows:
         raise RuntimeError("TSETMC MarketWatch returned no symbols after 3 attempts")
+
+    save_classification_audit(rows)
 
     candidates = []
     excluded_instrument_types = 0
