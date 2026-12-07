@@ -12,6 +12,7 @@ from volume_scan import (
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports,
     select_candidates_by_category, build_fixed_income_fund_audit, selected_asset_categories,
+    scan_summary_text,
 )
 
 
@@ -251,6 +252,15 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("تغییر قیمت پایانی: +۵٫۲۵٪", report)
         self.assertIn("ارزش معاملات: ۱٬۲۵۰٬۰۰۰ ریال", report)
         self.assertNotIn("اختلاف:", report)
+
+    def test_scan_summary_uses_asset_neutral_wording(self):
+        summary = scan_summary_text(3811, 1200, 640, 200)
+        self.assertIn("Received 3811 instruments", summary)
+        self.assertIn("excluded 1200 instruments outside selected categories", summary)
+        self.assertIn("eligible instruments with volume 640", summary)
+        self.assertIn("historical checks 200 (cap 200)", summary)
+        self.assertNotIn("shares", summary)
+        self.assertNotIn("company", summary)
 
     def test_v2_data_field_coverage(self):
         coverage = data_field_coverage([
