@@ -259,6 +259,9 @@ def apply_attention_score(results):
             liquidity_percentile = 100 * (lower + (equal - 1) / 2) / max(1, len(valued) - 1)
             if len(valued) == 1:
                 liquidity_percentile = 100.0
+            elif len(set(valued)) == 1:
+                # A tied universe has no liquidity leader or laggard; use a neutral midpoint.
+                liquidity_percentile = 50.0
         else:
             liquidity_percentile = 50.0
         volume_component = min(max(number(item.get("volume_ratio")), 0.0), 10.0) / 10.0
