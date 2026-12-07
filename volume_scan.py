@@ -335,6 +335,72 @@ def save_classification_audit(rows):
 
 
 
+
+def _extract_ins_codes(value):
+    """Find explicit TSETMC insCode identifiers in a fund record without guessing."""
+    found = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if str(key).lower() == "inscode" and item not in (None, "", 0, "0"):
+                code = str(item).strip()
+                if code.isdigit() and code not in found:
+                    found.append(code)
+            else:
+                found.extend(code for code in _extract_ins_codes(item) if code not in found)
+    elif isinstance(value, list):
+        for item in value:
+            found.extend(code for code in _extract_ins_codes(item) if code not in found)
+    return found
+
+
+def build_fixed_income_fund_audit(fund_payload, market_rows):
+    """Cross-reference official Fund/GetFunds/4 records with MarketWatch by exact insCode."""
+    funds = fund_payload.get("funds", []) if isinstance(fund_payload, dict) else []
+    if not isinstance(funds, list):
+        raise ValueError("Unexpected Fund/GetFunds/4 response: funds must be a list")
+    market_by_code = {
+        str(row.get("insCode") or row.get("inscode")): row
+        for row in market_rows
+        if row.get("insCode") or row.get("inscode")
+    }
+    audit = []
+    for index, fund in enumerate(funds, start=1):
+        if not isinstance(fund, dict):
+            continue
+        codes = _extract_ins_codes(fund)
+        names = [
+            fund.get(key) for key in ("mfName", "fundName", "lVal18", "lVal18AFC", "name")
+            if fund.get(key)
+        ]
+        matched = [code for code in codes if code in market_by_code]
+        audit.append({
+            "record_number": index,
+            "fund_name": str(names[0]) if names else "",
+            "registration_number": str(fund.get("regNo") or fund.get("registrationNumber") or ""),
+            "ins_codes": " | ".join(codes),
+            "marketwatch_match": "yes" if matched else "no",
+            "matched_symbols": " | ".join(
+                str(market_by_code[code].get("lVal18AFC") or market_by_code[code].get("lva") or code)
+                for code in matched
+            ),
+            "source_keys": " | ".join(sorted(fund.keys())),
+        })
+    return audit
+
+
+def save_fixed_income_fund_audit(audit):
+    """Persist fund endpoint evidence for manual schema validation; does not enable classification."""
+    fields = [
+        "record_number", "fund_name", "registration_number", "ins_codes",
+        "marketwatch_match", "matched_symbols", "source_keys",
+    ]
+    with open("fixed_income_fund_audit.csv", "w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(audit)
+    matched = sum(item["marketwatch_match"] == "yes" for item in audit)
+    print(f"Fixed-income fund audit: {len(audit)} fund records; {matched} exact MarketWatch insCode matches")
+
 def get_market_watch_rows(attempts=3):
     """Fetch a non-empty MarketWatch payload, retrying empty responses as transient failures."""
     last_error = "empty or invalid MarketWatch response"
@@ -387,6 +453,14 @@ def scan_market():
     rows = get_market_watch_rows()
 
     save_classification_audit(rows)
+
+    try:
+        fixed_funds_payload = get_json(f"{BASE}/Fund/GetFunds/4", attempts=2)
+        fixed_income_audit = build_fixed_income_fund_audit(fixed_funds_payload, rows)
+        save_fixed_income_fund_audit(fixed_income_audit)
+    except Exception as error:
+        print(f"Fixed-income fund audit unavailable (non-fatal): {str(error)[:180]}")
+
 
     candidates = []
     selected_categories = selected_asset_categories()
