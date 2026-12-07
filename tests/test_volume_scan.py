@@ -475,7 +475,8 @@ class VolumeScannerTests(unittest.TestCase):
             try:
                 os.chdir(directory)
                 save_reports(results, generated_at)
-                checked = validate_report_artifacts(results, generated_at)
+                with patch("volume_scan.selected_asset_categories", return_value={"common_stock"}):
+                    checked = validate_report_artifacts(results, generated_at)
             finally:
                 os.chdir(previous)
         self.assertEqual(checked["csv_rows"], 1)
