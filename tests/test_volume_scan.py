@@ -11,7 +11,7 @@ from volume_scan import (
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports,
-    select_candidates_by_category, build_fixed_income_fund_audit,
+    select_candidates_by_category, build_fixed_income_fund_audit, selected_asset_categories,
 )
 
 
@@ -52,6 +52,20 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(classify_instrument({"flow": 2, "yVal": 305}), "investment_fund")
         self.assertIsNone(classify_instrument({"flow": 1, "yVal": 301}))
 
+
+    def test_unset_asset_categories_defaults_to_all_verified_categories(self):
+        with patch.dict("os.environ", {"ASSET_CATEGORIES": ""}):
+            selected = selected_asset_categories()
+        self.assertEqual(selected, {
+            "common_stock", "rights", "gold_fund", "investment_fund"
+        })
+
+    def test_all_asset_categories_excludes_unverified_empty_mappings(self):
+        with patch.dict("os.environ", {"ASSET_CATEGORIES": "all"}):
+            selected = selected_asset_categories()
+        self.assertEqual(selected, {
+            "common_stock", "rights", "gold_fund", "investment_fund"
+        })
 
     def test_classification_audit_groups_codes_and_sample_symbols(self):
         rows = [
