@@ -672,6 +672,11 @@ def save_reports(results, generated_at):
         writer.writeheader()
         for item in results:
             row = dict(item)
+            flags = row.get("data_quality_flags")
+            if isinstance(flags, (list, tuple)):
+                row["data_quality_flags"] = "؛ ".join(str(flag) for flag in flags)
+            elif flags is None:
+                row["data_quality_flags"] = ""
             row["generated_at_jalali"] = jalali_datetime_text(generated_at)
             writer.writerow(row)
     with open("volume_report.txt", "w", encoding="utf-8") as file:
