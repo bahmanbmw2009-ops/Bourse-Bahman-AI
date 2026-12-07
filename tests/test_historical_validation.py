@@ -1,4 +1,7 @@
 import unittest
+import csv
+import os
+import tempfile
 
 from historical_validation import (
     build_historical_signals,
@@ -60,6 +63,32 @@ class HistoricalValidationTests(unittest.TestCase):
 
 
 class HistoricalRunnerTests(unittest.TestCase):
+    def test_validation_outputs_include_failure_audit_and_coverage_counts(self):
+        from run_historical_validation import save_validation_outputs
+        from historical_validation import summarize_historical_signals
+
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.getcwd()
+            try:
+                os.chdir(directory)
+                save_validation_outputs(
+                    [], summarize_historical_signals([]),
+                    [("نماد الف", "RuntimeError"), ("نماد ب", "insufficient_history")],
+                    history_count=8, candidate_count=10,
+                )
+                with open("historical_validation_failures.csv", encoding="utf-8-sig") as file:
+                    failures = list(csv.DictReader(file))
+                with open("historical_validation_report.txt", encoding="utf-8") as file:
+                    report = file.read()
+            finally:
+                os.chdir(previous)
+
+        self.assertEqual(len(failures), 2)
+        self.assertEqual(failures[0]["symbol"], "نماد الف")
+        self.assertIn("RuntimeError", failures[0]["failure_reason"])
+        self.assertIn("۸", report)
+        self.assertIn("۱۰", report)
+
     def test_validation_universe_includes_only_ordinary_shares(self):
         from run_historical_validation import select_validation_universe
 
