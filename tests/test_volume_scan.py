@@ -110,7 +110,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(audit[0]["investment_number"], "7001")
         self.assertEqual(audit[0]["match_status"], "exact_insCode_match")
         self.assertEqual(audit[1]["marketwatch_match"], "no")
-        self.assertEqual(audit[1]["match_status"], "no_insCode_in_fund_record")
+        self.assertEqual(audit[1]["match_status"], "insCode_not_in_marketwatch")
         self.assertEqual(audit[2]["ins_codes"], "")
         self.assertEqual(audit[2]["match_status"], "no_insCode_in_fund_record")
 
