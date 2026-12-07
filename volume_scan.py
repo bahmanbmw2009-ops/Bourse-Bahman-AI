@@ -202,17 +202,25 @@ def market_price_and_value(row):
         if isinstance(nested, dict):
             sources.append(nested)
 
-    def first_positive(keys):
+    def first_positive(keys, minimum=0):
         for source in sources:
             for key in keys:
                 value = number(source.get(key))
-                if value > 0:
+                if value > minimum:
                     return value
         return None
 
-    close_price = first_positive(("pClosing", "pcl", "pc"))
-    previous_close = first_positive(("py", "priceYesterday"))
+    # TSETMC may return 1 as a placeholder for unavailable fund prices.
+    # Treat values <= 1 as missing rather than publishing false -100% moves.
+    close_price = first_positive(("pClosing", "pcl", "pc"), minimum=1)
+    previous_close = first_positive(("py", "priceYesterday"), minimum=1)
     trade_value = first_positive(("qTotCap", "qtc"))
+    if close_price is None and trade_value is not None:
+        # A qTotCap equal to traded units while price is unavailable is a
+        # common placeholder signature, not a trustworthy traded value.
+        volume = market_volume(row)
+        if volume > 0 and abs(trade_value - volume) <= max(1, volume * 0.01):
+            trade_value = None
     change_percent = None
     if close_price is not None and previous_close is not None:
         change_percent = (close_price - previous_close) / previous_close * 100
