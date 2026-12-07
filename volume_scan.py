@@ -446,15 +446,21 @@ def get_market_watch_rows(attempts=3):
     )
 
 
+def candidate_liquidity_key(item):
+    """Prefer higher traded value when available; fall back to share volume."""
+    traded_value = number(item.get("trade_value"))
+    return (traded_value if traded_value > 0 else number(item.get("volume")), number(item.get("volume")))
+
+
 def select_candidates_by_category(candidates, selected_categories, max_total=MAX_SYMBOLS):
     """Reserve history-scan capacity for each selected asset class, then redistribute unused slots."""
     if len(selected_categories) <= 1:
-        return sorted(candidates, key=lambda item: item["volume"], reverse=True)[:max_total]
+        return sorted(candidates, key=candidate_liquidity_key, reverse=True)[:max_total]
     by_category = {}
     for item in candidates:
         by_category.setdefault(item["asset_category"], []).append(item)
     for items in by_category.values():
-        items.sort(key=lambda item: item["volume"], reverse=True)
+        items.sort(key=candidate_liquidity_key, reverse=True)
     selected, selected_codes = [], set()
     for category in sorted(selected_categories):
         quota = CATEGORY_SCAN_LIMITS.get(category, 0)
@@ -466,7 +472,7 @@ def select_candidates_by_category(candidates, selected_categories, max_total=MAX
         for item in by_category.get(category, [])
         if item["code"] not in selected_codes
     ]
-    remaining.sort(key=lambda item: item["volume"], reverse=True)
+    remaining.sort(key=candidate_liquidity_key, reverse=True)
     selected.extend(remaining[:max(0, max_total - len(selected))])
     return sorted(selected, key=lambda item: item["volume"], reverse=True)
 
