@@ -482,6 +482,23 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(checked["csv_rows"], 1)
         self.assertIn("common_stock", checked["categories"])
 
+    def test_customer_artifact_validation_rejects_empty_ranked_results(self):
+        generated_at = datetime(2026, 12, 7, 16, 15, tzinfo=ZoneInfo("Asia/Tehran"))
+        with tempfile.TemporaryDirectory() as directory:
+            csv_path = os.path.join(directory, "report.csv")
+            text_path = os.path.join(directory, "report.txt")
+            with open(csv_path, "w", newline="", encoding="utf-8-sig") as file:
+                writer = csv.DictWriter(file, fieldnames=[
+                    "symbol", "asset_category", "current_volume", "average_volume_20d",
+                    "volume_ratio", "attention_score", "generated_at_jalali",
+                ])
+                writer.writeheader()
+            with open(text_path, "w", encoding="utf-8") as file:
+                file.write("نمادی با داده تاریخی کافی پیدا نشد")
+            with patch("volume_scan.selected_asset_categories", return_value={"common_stock"}):
+                with self.assertRaisesRegex(RuntimeError, "No ordinary-share candidates"):
+                    validate_report_artifacts([], generated_at, csv_path, text_path)
+
     def test_customer_artifact_validation_rejects_csv_row_count_mismatch(self):
         generated_at = datetime(2026, 12, 7, 16, 15, tzinfo=ZoneInfo("Asia/Tehran"))
         results = [{"symbol": "نماد الف", "asset_category": "common_stock"}]
