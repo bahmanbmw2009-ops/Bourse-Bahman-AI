@@ -1,12 +1,6 @@
 name: Daily Bourse Bahman AI Volume Report
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "volume_scan.py"
-      - "tests/**"
-      - ".github/workflows/daily-volume-report.yml"
   workflow_dispatch:
     inputs:
       asset_categories:
@@ -29,7 +23,7 @@ permissions:
 
 concurrency:
   group: bourse-ai-scan-v2
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   scan-and-report:
