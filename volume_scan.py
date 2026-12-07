@@ -244,14 +244,14 @@ def build_report(results, generated_at):
     ]
     if not results:
         lines.append("نمادی با داده تاریخی کافی برای رتبه‌بندی پیدا نشد.")
-        return "\\n".join(lines)
+        return "\n".join(lines)
     categories = {}
     for item in results:
         categories.setdefault(item.get("asset_category", "common_stock"), []).append(item)
     rank = 0
     for category, items in categories.items():
         category_label = items[0].get("asset_category_label") or category
-        lines.append(f"\\n🔹 {category_label} | {to_persian_digits(min(len(items), TOP_RESULTS_PER_CATEGORY))} نماد برتر")
+        lines.append(f"🔹 {category_label} | {to_persian_digits(min(len(items), TOP_RESULTS_PER_CATEGORY))} نماد برتر")
         for item in items[:TOP_RESULTS_PER_CATEGORY]:
             rank += 1
             lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | حجم: {persian_number(item['current_volume'])}")
