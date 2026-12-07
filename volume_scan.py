@@ -159,15 +159,12 @@ def classify_instrument(row, mapping=None):
 
 
 def selected_asset_categories():
-    """Read selected categories; an unset value means all verified categories."""
+    """Default the customer MVP to ordinary shares; other verified groups are opt-in."""
     raw = (__import__("os").environ.get("ASSET_CATEGORIES") or "").strip()
     config, _ = load_asset_classification()
     categories = config.get("categories", {})
     if raw.lower() in ("", "all"):
-        return {
-            category for category, definition in categories.items()
-            if definition.get("codes")
-        }
+        return {"common_stock"} if categories.get("common_stock", {}).get("codes") else set()
     return {item.strip() for item in raw.split(",") if item.strip()}
 
 
@@ -477,20 +474,15 @@ def select_candidates_by_category(candidates, selected_categories, max_total=MAX
 def scan_market():
     print("Bourse AI - Unusual Volume Scanner")
     print(f"Historical scan config: {MAX_SYMBOLS} symbols, {HISTORY_WORKERS} workers, {REQUEST_TIMEOUT_SECONDS}s request timeout")
+    selected_categories = selected_asset_categories()
+    print("MVP scope: ordinary shares only" if selected_categories == {"common_stock"} else
+          "Selected asset scope: " + ", ".join(sorted(selected_categories)))
     rows = get_market_watch_rows()
 
     save_classification_audit(rows)
 
-    try:
-        fixed_funds_payload = get_json(f"{BASE}/Fund/GetFunds/4", attempts=2)
-        fixed_income_audit = build_fixed_income_fund_audit(fixed_funds_payload, rows)
-        save_fixed_income_fund_audit(fixed_income_audit)
-    except Exception as error:
-        print(f"Fixed-income fund audit unavailable (non-fatal): {str(error)[:180]}")
-
-
+    # Fund registry calls are intentionally skipped in the ordinary-share MVP.
     candidates = []
-    selected_categories = selected_asset_categories()
     config, category_mapping = load_asset_classification()
     category_labels = {key: value.get("label_fa", key) for key, value in config.get("categories", {}).items()}
     excluded_instrument_types = 0
