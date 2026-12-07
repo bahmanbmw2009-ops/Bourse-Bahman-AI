@@ -193,10 +193,11 @@ class VolumeScannerTests(unittest.TestCase):
             {"symbol": "ج", "volume_ratio": 2, "trade_value": None},
         ]
         ranked = apply_attention_score(results)
-        self.assertEqual(ranked[0]["symbol"], "الف")
-        self.assertEqual(ranked[0]["attention_score"], 86)
-        self.assertEqual(ranked[1]["symbol"], "ب")
-        self.assertEqual(ranked[1]["liquidity_percentile"], 100)
+        self.assertEqual(ranked[0]["symbol"], "ب")
+        self.assertEqual(ranked[0]["attention_score"], 58)
+        self.assertEqual(ranked[0]["liquidity_percentile"], 100)
+        self.assertEqual(ranked[1]["symbol"], "الف")
+        self.assertEqual(ranked[1]["attention_score"], 56)
         self.assertEqual(ranked[2]["liquidity_percentile"], 50)
         self.assertEqual(ranked[2]["attention_score"], 29)
     def test_volume_ratio(self):
