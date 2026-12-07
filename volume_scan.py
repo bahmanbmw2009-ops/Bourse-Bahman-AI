@@ -288,7 +288,8 @@ def build_report(results, generated_at):
 def scan_one_history(item):
     """Fetch and score one symbol's completed daily history."""
     url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{item['code']}/{HISTORY_DAYS}"
-    history_data = get_json(url)
+    # Historical endpoints intermittently return HTTP 502/timeouts; retry transient failures.
+    history_data = get_json(url, attempts=3)
     history = history_data.get("closingPriceDaily", [])
     if not isinstance(history, list):
         raise ValueError("Unexpected historical response format")
