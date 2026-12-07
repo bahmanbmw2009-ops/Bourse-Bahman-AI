@@ -702,7 +702,7 @@ def save_reports(results, generated_at):
 
 def telegram_delivery_enabled():
     """Return whether this run is explicitly allowed to post to Telegram."""
-    return os.environ.get("SEND_TELEGRAM", "true").strip().lower() in {"1", "true", "yes"}
+    return os.environ.get("SEND_TELEGRAM", "false").strip().lower() in {"1", "true", "yes"}
 
 
 def main():
