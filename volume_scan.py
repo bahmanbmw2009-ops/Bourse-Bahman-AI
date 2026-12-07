@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -712,8 +713,11 @@ def main():
         f"traded value {coverage['trade_value']}/{coverage['total']}"
     )
     print("CSV/TXT reports saved.")
-    send_message(build_report(results, generated_at))
-    print("Telegram message sent.")
+    if os.environ.get("SEND_TELEGRAM", "true").strip().lower() in {"1", "true", "yes"}:
+        send_message(build_report(results, generated_at))
+        print("Telegram message sent.")
+    else:
+        print("Telegram delivery skipped (SEND_TELEGRAM is disabled).")
 
 
 if __name__ == "__main__":
