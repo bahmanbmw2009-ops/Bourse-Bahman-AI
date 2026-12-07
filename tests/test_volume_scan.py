@@ -11,13 +11,22 @@ from volume_scan import (
     scan_one_history, market_data_quality_flags,
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
-    to_persian_digits, volume_quality_flag, data_field_coverage, save_reports,
+    to_persian_digits, volume_quality_flag, data_field_coverage, save_reports, telegram_delivery_enabled,
     select_candidates_by_category, build_fixed_income_fund_audit, selected_asset_categories,
     scan_summary_text,
 )
 
 
 class VolumeScannerTests(unittest.TestCase):
+
+    def test_telegram_delivery_can_be_disabled_for_customer_preview(self):
+        with patch.dict(os.environ, {"SEND_TELEGRAM": "false"}):
+            self.assertFalse(telegram_delivery_enabled())
+
+    def test_telegram_delivery_remains_enabled_for_existing_production_runs(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(telegram_delivery_enabled())
+
     def test_only_tse_and_farabourse_ordinary_shares_are_eligible(self):
         self.assertTrue(is_eligible_company_stock({"flow": 1, "yVal": 300}))
         self.assertTrue(is_eligible_company_stock({"flow": 2, "yval": "303"}))
