@@ -43,7 +43,10 @@ Python 3.12 is recommended.
 
 ```bash
 python -m unittest discover -s tests -v
-ASSET_CATEGORIES=common_stock BOT_TOKEN="your-token" python volume_scan.py
+ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false python volume_scan.py
+```
+
+To intentionally send a local report to the configured Telegram destination, explicitly set `SEND_TELEGRAM=true` and provide the bot credentials.
 ```
 
 Never commit bot tokens or hardcode them in source files.
