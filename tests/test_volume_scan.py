@@ -419,6 +419,29 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["asset_category_label"], "سهام عادی")
         self.assertEqual(rows[0]["generated_at_jalali"], "۱۴۰۵/۰۹/۱۵ - ۱۶:۱۵")
+        self.assertEqual(rows[0]["data_quality_flags"], "")
+
+    def test_save_reports_exports_data_quality_flags_as_readable_text(self):
+        sample = {
+            "symbol": "نماد", "code": "123", "current_volume": 200,
+            "average_volume_20d": 100, "volume_ratio": 2.0,
+            "volume_increase_percent": 100.0,
+            "data_quality_flags": ["قیمت پایانی ناموجود", "ارزش معاملات ناموجود"],
+        }
+        generated = datetime(2026, 12, 6, 16, 15, tzinfo=ZoneInfo("Asia/Tehran"))
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.getcwd()
+            try:
+                os.chdir(directory)
+                save_reports([sample], generated)
+                with open("volume_report.csv", encoding="utf-8-sig", newline="") as file:
+                    rows = list(csv.DictReader(file))
+            finally:
+                os.chdir(previous)
+        self.assertEqual(
+            rows[0]["data_quality_flags"],
+            "قیمت پایانی ناموجود؛ ارزش معاملات ناموجود",
+        )
 
     def test_grouped_report_uses_real_line_breaks(self):
         report = build_report([{
