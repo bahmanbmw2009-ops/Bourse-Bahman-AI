@@ -22,7 +22,7 @@ concurrency:
 jobs:
   customer-preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -40,6 +40,8 @@ jobs:
           SEND_TELEGRAM: "false"
           MAX_SYMBOLS: "60"
           HISTORY_WORKERS: "12"
+          REQUEST_TIMEOUT_SECONDS: "8"
+          HISTORY_REQUEST_ATTEMPTS: "2"
         run: python volume_scan.py
       - name: Upload customer preview
         if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '' || hashFiles('asset_universe_audit.csv') != '')
