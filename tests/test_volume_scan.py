@@ -356,7 +356,20 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("قیمت پایانی: ۱۲٬۵۰۰ ریال", report)
         self.assertIn("تغییر قیمت پایانی: +۵٫۲۵٪", report)
         self.assertIn("ارزش معاملات: ۱٬۲۵۰٬۰۰۰ ریال", report)
+        self.assertIn("امتیاز توجه: ۷۰٪ افزایش حجم + ۳۰٪ رتبه ارزش معاملات", report)
         self.assertNotIn("اختلاف:", report)
+
+    def test_report_explains_attention_score_components(self):
+        report = build_report([{
+            "symbol": "نماد", "current_volume": 300,
+            "average_volume_20d": 100, "volume_ratio": 3.0,
+            "volume_increase_percent": 200.0, "attention_score": 36,
+            "liquidity_percentile": 50.0,
+            "close_price": 1200, "price_change_percent": 2.0,
+            "trade_value": 240000,
+        }], datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")))
+        self.assertIn("سهم امتیاز: حجم ۲۱/۷۰ | نقدشوندگی ۱۵/۳۰", report)
+        self.assertIn("رتبه نقدشوندگی ۵۰٫۰/۱۰۰", report)
 
     def test_report_discloses_missing_live_market_fields(self):
         report = build_report(
