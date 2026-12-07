@@ -513,11 +513,9 @@ def scan_market():
         for category in sorted(selected_categories)
     ))
     print(f"Selected asset categories: {', '.join(sorted(selected_categories))}")
-    print(
-        f"Received {len(rows)} symbols; excluded {excluded_instrument_types} "
-        f"non-company instruments; eligible shares with volume {eligible_company_count}; "
-        f"historical checks {len(candidates)} (cap {MAX_SYMBOLS})"
-    )
+    print(scan_summary_text(
+        len(rows), excluded_instrument_types, eligible_company_count, len(candidates)
+    ))
     classification_summary = ", ".join(
         f"flow={flow}/yVal={asset_type}: {count}"
         for (flow, asset_type), count in sorted(
@@ -565,6 +563,14 @@ def data_field_coverage(results):
         "price_change_percent": sum(item.get("price_change_percent") is not None for item in results),
         "trade_value": sum(item.get("trade_value") is not None for item in results),
     }
+
+def scan_summary_text(received_count, excluded_count, eligible_count, historical_count):
+    """Describe scan counts accurately across all selected asset categories."""
+    return (
+        f"Received {received_count} instruments; excluded {excluded_count} "
+        f"instruments outside selected categories; eligible instruments with volume "
+        f"{eligible_count}; historical checks {historical_count} (cap {MAX_SYMBOLS})"
+    )
 
 
 def save_reports(results, generated_at):
