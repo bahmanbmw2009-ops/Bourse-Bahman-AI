@@ -48,5 +48,38 @@ class HistoricalValidationTests(unittest.TestCase):
         self.assertIsNone(summary[1]["average_return_pct"])
 
 
+class HistoricalRunnerTests(unittest.TestCase):
+    def test_validation_universe_includes_only_ordinary_shares(self):
+        from run_historical_validation import select_validation_universe
+
+        rows = [
+            {"flow": 1, "yVal": 300, "insCode": "A", "lVal18AFC": "سهام الف",
+             "qTotTran5J": 1000, "qTotCap": 500000},
+            {"flow": 7, "yVal": 380, "insCode": "G", "lVal18AFC": "صندوق طلا",
+             "qTotTran5J": 9000, "qTotCap": 9000000},
+            {"flow": 2, "yVal": 303, "insCode": "B", "lVal18AFC": "سهام ب",
+             "qTotTran5J": 2000, "qTotCap": 1000000},
+        ]
+        from volume_scan import load_asset_classification
+        _, mapping = load_asset_classification()
+        selected = select_validation_universe(rows, mapping, limit=10)
+        self.assertEqual({item["code"] for item in selected}, {"A", "B"})
+        self.assertEqual(selected[0]["code"], "B")
+
+    def test_validation_universe_obeys_limit(self):
+        from run_historical_validation import select_validation_universe
+        from volume_scan import load_asset_classification
+
+        rows = [
+            {"flow": 1, "yVal": 300, "insCode": str(index),
+             "qTotTran5J": 1000, "qTotCap": index + 1}
+            for index in range(5)
+        ]
+        _, mapping = load_asset_classification()
+        selected = select_validation_universe(rows, mapping, limit=2)
+        self.assertEqual(len(selected), 2)
+        self.assertEqual({item["code"] for item in selected}, {"3", "4"})
+
+
 if __name__ == "__main__":
     unittest.main()
