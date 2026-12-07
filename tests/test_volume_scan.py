@@ -7,7 +7,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from volume_scan import (
-    build_report, calculate_volume_ratio, get_market_watch_rows, gregorian_to_jalali,
+    apply_attention_score, build_report, calculate_volume_ratio, get_market_watch_rows, gregorian_to_jalali,
     scan_one_history,
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
@@ -186,6 +186,19 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(len(selected), 200)
         self.assertEqual(selected[0]["volume"], 1000)
 
+    def test_attention_score_balances_relative_volume_and_traded_value(self):
+        results = [
+            {"symbol": "الف", "volume_ratio": 8, "trade_value": 1000},
+            {"symbol": "ب", "volume_ratio": 4, "trade_value": 9000},
+            {"symbol": "ج", "volume_ratio": 2, "trade_value": None},
+        ]
+        ranked = apply_attention_score(results)
+        self.assertEqual(ranked[0]["symbol"], "الف")
+        self.assertEqual(ranked[0]["attention_score"], 86)
+        self.assertEqual(ranked[1]["symbol"], "ب")
+        self.assertEqual(ranked[1]["liquidity_percentile"], 100)
+        self.assertEqual(ranked[2]["liquidity_percentile"], 50)
+        self.assertEqual(ranked[2]["attention_score"], 29)
     def test_volume_ratio(self):
         average, ratio = calculate_volume_ratio(300, [100] * 20)
         self.assertEqual(average, 100)
