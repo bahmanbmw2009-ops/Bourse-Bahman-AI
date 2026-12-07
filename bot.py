@@ -4,10 +4,19 @@ import urllib.request
 from urllib.error import HTTPError, URLError
 
 DEFAULT_CHANNEL_ID = "@Bourse_BahmanAI"
+MAX_TELEGRAM_MESSAGE_LENGTH = 4096
 
 
 def send_message(message):
     """Send a Telegram message using BOT_TOKEN from the environment."""
+    if not isinstance(message, str):
+        raise TypeError("Telegram message must be a string")
+    if len(message) > MAX_TELEGRAM_MESSAGE_LENGTH:
+        raise ValueError(
+            f"Telegram message exceeds {MAX_TELEGRAM_MESSAGE_LENGTH} characters "
+            f"({len(message)} received); split the report before sending"
+        )
+
     token = os.environ.get("BOT_TOKEN")
     if not token:
         raise RuntimeError("BOT_TOKEN environment variable is not configured")
