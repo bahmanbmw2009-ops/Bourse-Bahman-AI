@@ -7,7 +7,8 @@ Automated Iranian stock-market screening using public TSETMC market data and Tel
 - Reads the live TSETMC MarketWatch universe.
 - Screens ordinary shares, rights, gold funds, and investment funds using an explicit registry of verified `flow:yVal` pairs in `asset_classification.json`.
 - Supports selecting one asset category or all currently verified categories in the GitHub Actions manual-run menu.
-- Selects up to 200 eligible instruments by current traded volume for historical screening.
+- Screens up to 200 eligible instruments per run with category-balanced capacity when all categories are selected: 100 ordinary shares, 20 rights, 40 gold funds, and 40 investment funds; unused quota is redistributed. A single-category run can use the full 200-symbol capacity.
+- Groups the Telegram report by asset category and shows up to three top-ranked candidates per category.
 - Compares current-session volume with up to 20 completed previous sessions and requires at least 10 usable historical sessions.
 - Ranks unusual-volume candidates and reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
 - Sends the top five results to Telegram and saves CSV/TXT reports plus a TSETMC classification audit CSV.
