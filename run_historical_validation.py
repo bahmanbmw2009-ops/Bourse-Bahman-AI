@@ -19,6 +19,7 @@ VALIDATION_HISTORY_ROWS = 90
 MAX_VALIDATION_SYMBOLS = 200
 OUTPUT_SUMMARY = "historical_validation_summary.csv"
 OUTPUT_SIGNALS = "historical_validation_signals.csv"
+OUTPUT_FAILURES = "historical_validation_failures.csv"
 OUTPUT_TEXT = "historical_validation_report.txt"
 
 
@@ -75,7 +76,7 @@ def fetch_validation_histories(candidates):
     return histories, failures
 
 
-def save_validation_outputs(signals, summary, failures):
+def save_validation_outputs(signals, summary, failures, history_count=None, candidate_count=None):
     """Save machine-readable details and a concise Persian customer-safe report."""
     with open(OUTPUT_SUMMARY, "w", newline="", encoding="utf-8-sig") as file:
         fields = [
@@ -111,9 +112,16 @@ def save_validation_outputs(signals, summary, failures):
                 )
             writer.writerow(row)
 
+    with open(OUTPUT_FAILURES, "w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.writer(file)
+        writer.writerow(["symbol", "failure_reason"])
+        writer.writerows(failures)
+
     lines = [
         "گزارش اعتبارسنجی تاریخی رتبه‌بندی سهام عادی",
         f"زمان اجرا: {jalali_datetime_text(datetime.now(TEHRAN))} تهران",
+        f"تعداد نمادهای منتخب برای دریافت تاریخچه: {to_persian_digits(candidate_count if candidate_count is not None else 'نامشخص')}",
+        f"تعداد تاریخچه‌های دریافت‌شده: {to_persian_digits(history_count if history_count is not None else 'نامشخص')}",
         f"تعداد سیگنال‌های منتخب: {to_persian_digits(len(signals))}",
         f"تعداد نمادهای دارای خطا/داده ناکافی: {to_persian_digits(len(failures))}",
         "",
@@ -151,14 +159,14 @@ def main():
     histories, failures = fetch_validation_histories(candidates)
     signals = build_historical_signals(histories)
     summary = summarize_historical_signals(signals)
-    save_validation_outputs(signals, summary, failures)
+    save_validation_outputs(signals, summary, failures, len(histories), len(candidates))
     print(
         f"Validation complete: {len(histories)} histories; {len(signals)} top-ranked signals; "
         f"{len(failures)} failures"
     )
     for horizon, metrics in sorted(summary.items()):
         print(f"{horizon} sessions: {metrics}")
-    print(f"Saved: {OUTPUT_SUMMARY}, {OUTPUT_SIGNALS}, {OUTPUT_TEXT}")
+    print(f"Saved: {OUTPUT_SUMMARY}, {OUTPUT_SIGNALS}, {OUTPUT_FAILURES}, {OUTPUT_TEXT}")
 
 
 if __name__ == "__main__":
