@@ -37,7 +37,12 @@ CATEGORY_SCAN_LIMITS = {
 HISTORY_WORKERS = int(os.environ.get("HISTORY_WORKERS", "5"))
 if HISTORY_WORKERS < 1 or HISTORY_WORKERS > 20:
     raise ValueError("HISTORY_WORKERS must be between 1 and 20")
-REQUEST_TIMEOUT_SECONDS = 20
+REQUEST_TIMEOUT_SECONDS = int(os.environ.get("REQUEST_TIMEOUT_SECONDS", "20"))
+if REQUEST_TIMEOUT_SECONDS < 1 or REQUEST_TIMEOUT_SECONDS > 60:
+    raise ValueError("REQUEST_TIMEOUT_SECONDS must be between 1 and 60")
+HISTORY_REQUEST_ATTEMPTS = int(os.environ.get("HISTORY_REQUEST_ATTEMPTS", "4"))
+if HISTORY_REQUEST_ATTEMPTS < 1 or HISTORY_REQUEST_ATTEMPTS > 6:
+    raise ValueError("HISTORY_REQUEST_ATTEMPTS must be between 1 and 6")
 TEHRAN = ZoneInfo("Asia/Tehran")
 
 
@@ -356,7 +361,7 @@ def scan_one_history(item):
     """Fetch and score one symbol's completed daily history."""
     url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{item['code']}/{HISTORY_DAYS}"
     # Historical endpoints intermittently return HTTP 502/timeouts; retry transient failures.
-    history_data = get_json(url, attempts=4)
+    history_data = get_json(url, attempts=HISTORY_REQUEST_ATTEMPTS)
     history = history_data.get("closingPriceDaily", [])
     if not isinstance(history, list):
         raise ValueError("Unexpected historical response format")
