@@ -68,7 +68,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIsNone(classify_instrument({"flow": 1, "yVal": 301}))
 
 
-    def test_unset_asset_categories_defaults_to_all_verified_categories(self):
+    def test_unset_asset_categories_defaults_to_ordinary_shares(self):
         with patch.dict("os.environ", {"ASSET_CATEGORIES": ""}):
             selected = selected_asset_categories()
         self.assertEqual(selected, {"common_stock"})
