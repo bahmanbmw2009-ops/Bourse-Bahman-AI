@@ -159,11 +159,15 @@ def classify_instrument(row, mapping=None):
 
 
 def selected_asset_categories():
-    """Read comma-separated category selection; default to ordinary shares."""
-    raw = (__import__("os").environ.get("ASSET_CATEGORIES") or "common_stock").strip()
-    if raw.lower() == "all":
-        config, _ = load_asset_classification()
-        return set(config.get("categories", {}))
+    """Read selected categories; an unset value means all verified categories."""
+    raw = (__import__("os").environ.get("ASSET_CATEGORIES") or "").strip()
+    config, _ = load_asset_classification()
+    categories = config.get("categories", {})
+    if raw.lower() in ("", "all"):
+        return {
+            category for category, definition in categories.items()
+            if definition.get("codes")
+        }
     return {item.strip() for item in raw.split(",") if item.strip()}
 
 
