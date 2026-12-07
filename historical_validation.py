@@ -59,7 +59,7 @@ def build_historical_signals(history_by_symbol):
             (row for row in raw_rows if _date_key(row) and _close(row) and _volume(row)),
             key=_date_key,
         )
-        if len(rows) > HISTORY_WINDOW + max(HORIZONS):
+        if len(rows) > MIN_HISTORY + max(HORIZONS):
             prepared[str(symbol)] = rows
 
     daily = {}
