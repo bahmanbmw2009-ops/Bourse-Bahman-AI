@@ -324,13 +324,31 @@ def save_classification_audit(rows):
 
 
 
+def get_market_watch_rows(attempts=3):
+    """Fetch a non-empty MarketWatch payload, retrying empty responses as transient failures."""
+    last_error = "empty or invalid MarketWatch response"
+    for attempt in range(attempts):
+        try:
+            data = get_json(MARKET_URL, attempts=2)
+            rows = data.get("marketwatch", []) if isinstance(data, dict) else []
+            if isinstance(rows, list) and rows:
+                return rows
+            last_error = "TSETMC returned an empty marketwatch list"
+        except Exception as error:
+            last_error = str(error)
+        if attempt + 1 < attempts:
+            delay = attempt + 1
+            print(f"MarketWatch attempt {attempt + 1}/{attempts} unavailable; retrying in {delay}s")
+            time.sleep(delay)
+    raise RuntimeError(
+        f"TSETMC MarketWatch returned no symbols after {attempts} attempts: {last_error}"
+    )
+
+
 def scan_market():
     print("Bourse AI - Unusual Volume Scanner")
     print(f"Historical scan config: {MAX_SYMBOLS} symbols, {HISTORY_WORKERS} workers, {REQUEST_TIMEOUT_SECONDS}s request timeout")
-    data = get_json(MARKET_URL, attempts=3)
-    rows = data.get("marketwatch", [])
-    if not rows:
-        raise RuntimeError("TSETMC MarketWatch returned no symbols after 3 attempts")
+    rows = get_market_watch_rows()
 
     save_classification_audit(rows)
 
