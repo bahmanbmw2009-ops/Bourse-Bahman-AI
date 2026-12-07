@@ -306,6 +306,7 @@ def build_report(results, generated_at):
         f"تغییر قیمت {persian_number(coverage['price_change_percent'])}/{persian_number(total)} | "
         f"ارزش معاملات {persian_number(coverage['trade_value'])}/{persian_number(total)}"
     )
+    lines.append("امتیاز توجه: ۷۰٪ افزایش حجم + ۳۰٪ رتبه ارزش معاملات در بین نمادهای بررسی‌شده")
     lines.append("")
     categories = {}
     for item in results:
@@ -322,6 +323,15 @@ def build_report(results, generated_at):
                 f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
                 f"افزایش حجم نسبت به میانگین: {persian_number(item['volume_increase_percent'], 1, signed=True)}٪"
             )
+            volume_score = round(70 * min(max(number(item.get("volume_ratio")), 0.0), 10.0) / 10.0)
+            liquidity_percentile = item.get("liquidity_percentile")
+            if liquidity_percentile is not None:
+                liquidity_score = round(30 * number(liquidity_percentile) / 100)
+                lines.append(
+                    f"   سهم امتیاز: حجم {persian_number(volume_score)}/۷۰ | "
+                    f"نقدشوندگی {persian_number(liquidity_score)}/۳۰ | "
+                    f"رتبه نقدشوندگی {persian_number(liquidity_percentile, 1)}/۱۰۰"
+                )
             if item.get("close_price") is not None:
                 lines.append(f"   قیمت پایانی: {persian_number(item['close_price'])} ریال")
             if item.get("price_change_percent") is not None:
