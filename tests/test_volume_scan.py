@@ -201,6 +201,21 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(ranked[2]["liquidity_percentile"], 50)
         self.assertEqual(ranked[2]["attention_score"], 29)
 
+    def test_attention_score_flags_bottom_quintile_liquidity_without_dropping_candidate(self):
+        results = [
+            {"symbol": "الف", "volume_ratio": 2, "trade_value": 100},
+            {"symbol": "ب", "volume_ratio": 2, "trade_value": 200},
+            {"symbol": "ج", "volume_ratio": 2, "trade_value": 300},
+            {"symbol": "د", "volume_ratio": 2, "trade_value": 400},
+            {"symbol": "ه", "volume_ratio": 2, "trade_value": 500},
+        ]
+        ranked = apply_attention_score(results)
+        lowest = next(item for item in ranked if item["symbol"] == "الف")
+        highest = next(item for item in ranked if item["symbol"] == "ه")
+        self.assertIn("ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده", lowest["data_quality_flags"])
+        self.assertNotIn("ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده", highest.get("data_quality_flags", []))
+        self.assertEqual(len(ranked), 5)
+
     def test_equal_traded_values_receive_neutral_liquidity_percentile(self):
         results = [
             {"symbol": "الف", "volume_ratio": 2, "trade_value": 5000},
