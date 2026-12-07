@@ -292,6 +292,15 @@ def build_report(results, generated_at):
     if not results:
         lines.append("نمادی با داده تاریخی کافی برای رتبه‌بندی پیدا نشد.")
         return "\n".join(lines)
+    coverage = data_field_coverage(results)
+    total = coverage["total"]
+    lines.append(
+        "پوشش داده در نمادهای رتبه‌بندی‌شده: "
+        f"قیمت پایانی {persian_number(coverage['close_price'])}/{persian_number(total)} | "
+        f"تغییر قیمت {persian_number(coverage['price_change_percent'])}/{persian_number(total)} | "
+        f"ارزش معاملات {persian_number(coverage['trade_value'])}/{persian_number(total)}"
+    )
+    lines.append("")
     categories = {}
     for item in results:
         categories.setdefault(item.get("asset_category", "common_stock"), []).append(item)
