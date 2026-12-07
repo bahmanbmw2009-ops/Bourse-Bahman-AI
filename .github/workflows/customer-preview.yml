@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: bourse-ai-customer-preview
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   customer-preview:
