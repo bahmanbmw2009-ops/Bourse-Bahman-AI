@@ -702,6 +702,10 @@ def save_reports(results, generated_at):
 
 def validate_report_artifacts(results, generated_at, csv_path="volume_report.csv", text_path="volume_report.txt"):
     """Fail closed if generated customer artifacts are incomplete or out of MVP scope."""
+    if not results:
+        raise RuntimeError(
+            "No ordinary-share candidates passed historical-data ranking; refusing customer delivery"
+        )
     required_fields = {
         "symbol", "asset_category", "current_volume", "average_volume_20d",
         "volume_ratio", "attention_score", "generated_at_jalali",
