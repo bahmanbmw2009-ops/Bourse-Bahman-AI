@@ -11,7 +11,7 @@ Automated Iranian stock-market screening using public TSETMC market data and Tel
 - Groups the Telegram report by asset category and shows up to three top-ranked candidates per category.
 - Compares current-session volume with up to 20 completed previous sessions and requires at least 10 usable historical sessions.
 - Ranks unusual-volume candidates and reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
-- Sends the top five results to Telegram and saves CSV/TXT reports plus a TSETMC classification audit CSV.
+- Sends the top five results to Telegram and saves CSV/TXT reports plus TSETMC classification and fixed-income fund audit CSVs.
 - Formats report numbers in Persian digits and timestamps in the Solar Hijri calendar.
 
 The volume ratio is today's traded volume divided by the average volume of prior completed sessions. A 2.0x ratio means today's volume is twice its historical average. This is a screening report, not a buy/sell signal.
@@ -26,7 +26,7 @@ The volume ratio is today's traded volume divided by the average volume of prior
 | Investment funds | `1:305`, `2:305` | Enabled |
 | Fixed-income funds | No verified pair yet | Disabled pending instrument-level validation |
 
-Unknown and unmapped instruments are excluded rather than guessed. Fixed-income funds are deliberately not exposed as a selectable category until the live data can reliably distinguish them from other fund units.
+Unknown and unmapped instruments are excluded rather than guessed. Fixed-income funds are deliberately not exposed as a selectable category until the live data can reliably distinguish them from other fund units. The scanner now queries the TSETMC `Fund/GetFunds/4` list and writes `fixed_income_fund_audit.csv`, matching only explicit `insCode` values against MarketWatch. This is diagnostic evidence only; it does not automatically classify or trade any instrument.
 
 ## GitHub Actions
 
