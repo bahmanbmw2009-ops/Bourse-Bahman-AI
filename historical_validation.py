@@ -56,7 +56,7 @@ def build_historical_signals(history_by_symbol):
     prepared = {}
     for symbol, raw_rows in history_by_symbol.items():
         rows = sorted(
-            (row for row in raw_rows if _date_key(row) and _close(row) and _volume(row)),
+            (row for row in raw_rows if _date_key(row) and _close(row)),
             key=_date_key,
         )
         if len(rows) > MIN_HISTORY + max(HORIZONS):
@@ -72,6 +72,8 @@ def build_historical_signals(history_by_symbol):
             if len(previous) < MIN_HISTORY:
                 continue
             current_volume = _volume(rows[index])
+            if not current_volume:
+                continue
             average_volume = mean(previous)
             if average_volume <= 0:
                 continue
