@@ -5,36 +5,37 @@ Automated Iranian stock-market screening using public TSETMC market data and Tel
 ## Current capabilities
 
 - Reads the live TSETMC MarketWatch universe.
-- Screens ordinary shares, rights, gold funds, and investment funds using an explicit registry of verified `flow:yVal` pairs in `asset_classification.json`.
-- Supports selecting one asset category or all currently verified categories in the GitHub Actions manual-run menu.
-- Screens up to 200 eligible instruments per run with category-balanced capacity when all categories are selected: 100 ordinary shares, 20 rights, 40 gold funds, and 40 investment funds; unused quota is redistributed. A single-category run can use the full 200-symbol capacity.
-- Groups the Telegram report by asset category and shows up to three top-ranked candidates per category.
+- MVP scope: screens TSE and FaraBourse ordinary shares only, using the verified `flow:yVal` pairs in `asset_classification.json`.
+- Rights, gold funds, and investment funds remain mapped in the codebase for phased rollout, but are excluded from the customer MVP by default.
+- Screens up to 200 eligible ordinary shares per run, subject to available market data.
+- The Telegram MVP report ranks up to three leading ordinary-share candidates.
 - Compares current-session volume with up to 20 completed previous sessions and requires at least 10 usable historical sessions.
 - Ranks unusual-volume candidates and reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
-- Sends up to three top-ranked candidates per selected asset category to Telegram and saves CSV/TXT reports plus TSETMC classification and fixed-income fund audit CSVs.
+- Sends up to three top-ranked ordinary-share candidates to Telegram and saves CSV/TXT reports plus a TSETMC classification audit.
 - Formats report numbers in Persian digits and timestamps in the Solar Hijri calendar.
 
 The volume ratio is today's traded volume divided by the average volume of prior completed sessions. A 2.0x ratio means today's volume is twice its historical average. This is a screening report, not a buy/sell signal.
 
-## Verified instrument categories
+## MVP scope and phased rollout
 
-| Category | TSETMC `flow:yVal` pairs | Status |
+The first customer-facing release focuses exclusively on ordinary shares listed on the Tehran Stock Exchange and Iran Fara Bourse.
+
+| Category | TSETMC `flow:yVal` pairs | MVP status |
 |---|---|---|
 | Ordinary shares | `1:300`, `2:303` | Enabled |
-| Rights | `1:400`, `2:403`, `4:404` | Enabled |
-| Gold funds | `7:380` | Enabled; periodically revalidate |
-| Investment funds | `1:305`, `2:305` | Enabled |
-| Fixed-income funds | No verified pair yet | Disabled pending instrument-level validation |
+| Rights | `1:400`, `2:403`, `4:404` | Deferred |
+| Gold funds | `7:380` | Deferred |
+| Investment funds | `1:305`, `2:305` | Deferred |
+| Fixed-income funds | No verified pair yet | Deferred pending validation |
 
-Unknown and unmapped instruments are excluded rather than guessed. Fixed-income funds are deliberately not exposed as a selectable category until the live data can reliably distinguish them from other fund units. The scanner now queries the TSETMC `Fund/GetFunds/4` list and writes `fixed_income_fund_audit.csv`, matching only explicit `insCode` values against MarketWatch. This is diagnostic evidence only; it does not automatically classify or trade any instrument.
+Unknown and unmapped instruments are excluded rather than guessed. The scanner defaults to ordinary shares even when `ASSET_CATEGORIES` is unset or set to `all`. Additional asset classes will be introduced in later releases after separate validation. Fund-registry API calls are skipped during the ordinary-share MVP to reduce unnecessary requests and keep the scan focused.
 
 ## GitHub Actions
 
 1. Add repository secret `BOT_TOKEN` under **Settings → Secrets and variables → Actions**.
 2. Add `TELEGRAM_CHAT_ID` only if the destination differs from `@Bourse_BahmanAI`. The bot must be allowed to post in the channel.
-3. Open **Actions → Daily Bourse Bahman AI Volume Report → Run workflow** and choose `all`, `common_stock`, `rights`, `gold_fund`, or `investment_fund`.
-4. If no category is selected through a repository variable, scheduled runs default to all currently verified categories.
-5. The scheduled workflow runs Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). GitHub may delay scheduled workflows during busy periods.
+3. The manual workflow and scheduled workflow both default to ordinary shares only.
+4. The scheduled workflow runs Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). GitHub may delay scheduled workflows during busy periods.
 
 ## Local run
 
@@ -42,7 +43,7 @@ Python 3.12 is recommended.
 
 ```bash
 python -m unittest discover -s tests -v
-ASSET_CATEGORIES=all BOT_TOKEN="your-token" python volume_scan.py
+ASSET_CATEGORIES=common_stock BOT_TOKEN="your-token" python volume_scan.py
 ```
 
 Never commit bot tokens or hardcode them in source files.
