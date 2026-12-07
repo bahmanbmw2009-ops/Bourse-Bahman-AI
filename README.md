@@ -64,3 +64,8 @@ python run_historical_validation.py
 ```
 
 The utility requests up to 90 daily observations for the 200 most liquid currently listed ordinary shares, ranks the top three symbols per historical session using the same 70/30 volume/liquidity score, and reports subsequent 1-, 3-, and 5-session closing-price returns. It writes `historical_validation_summary.csv`, `historical_validation_signals.csv`, and `historical_validation_report.txt`. Results have current-universe survivorship bias and exclude transaction costs, price limits, suspensions, queues, and slippage; they must not be interpreted as executable strategy returns.
+
+
+## Customer preview (live data, no Telegram message)
+
+To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, scans live TSETMC data with `ASSET_CATEGORIES=common_stock` and `SEND_TELEGRAM=false`, then uploads `volume_report.txt`, `volume_report.csv`, and the instrument-universe audit as a downloadable workflow artifact. This is the recommended pre-release review path. The scheduled production workflow explicitly enables Telegram delivery; the preview workflow does not require Telegram secrets.
