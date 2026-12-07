@@ -277,6 +277,12 @@ def apply_attention_score(results):
         volume_component = min(max(number(item.get("volume_ratio")), 0.0), 10.0) / 10.0
         item["liquidity_percentile"] = round(liquidity_percentile, 1)
         item["attention_score"] = round(70 * volume_component + 30 * liquidity_percentile / 100)
+        # Relative liquidity warning: do not discard a candidate solely for low turnover.
+        if value > 0 and len(valued) >= 5 and liquidity_percentile < 20:
+            flags = item.setdefault("data_quality_flags", [])
+            warning = "ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده"
+            if warning not in flags:
+                flags.append(warning)
     results.sort(
         key=lambda item: (item.get("attention_score", 0), number(item.get("volume_ratio")), number(item.get("trade_value"))),
         reverse=True,
