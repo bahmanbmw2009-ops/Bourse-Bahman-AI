@@ -39,6 +39,7 @@ jobs:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
           MAX_SYMBOLS: "60"
+          HISTORY_WORKERS: "12"
         run: python volume_scan.py
       - name: Upload customer preview
         if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '' || hashFiles('asset_universe_audit.csv') != '')
