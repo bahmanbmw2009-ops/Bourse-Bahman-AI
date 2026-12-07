@@ -245,6 +245,16 @@ def volume_quality_flag(ratio):
     return "عادی"
 
 
+def market_data_quality_flags(item):
+    """Return transparent warnings for missing live price/value fields."""
+    flags = []
+    if item.get("close_price") is None:
+        flags.append("قیمت پایانی ناموجود")
+    if item.get("trade_value") is None:
+        flags.append("ارزش معاملات ناموجود")
+    return flags
+
+
 def apply_attention_score(results):
     """Score unusual-volume attention using volume expansion and relative traded value."""
     valued = sorted(
@@ -305,7 +315,9 @@ def build_report(results, generated_at):
                 lines.append(f"   ارزش معاملات: {persian_number(item['trade_value'])} ریال")
             flag = item.get("quality_flag") or volume_quality_flag(item["volume_ratio"])
             if flag != "عادی":
-                lines.append(f"   ⚠️ برچسب کنترل کیفیت: {flag}")
+                lines.append(f"   ⚠️ برچسب حجم: {flag}")
+            for data_flag in item.get("data_quality_flags", []):
+                lines.append(f"   ⚠️ کنترل داده: {data_flag}")
     lines.extend(["", "⚠️ این گزارش صرفاً غربالگری حجم است، نه سیگنال خرید یا فروش."])
     return "\n".join(lines)
 
@@ -340,7 +352,8 @@ def scan_one_history(item):
             if item.get("price_change_percent") is not None else None
         ),
         "trade_value": item.get("trade_value"),
-        "quality_flag": volume_quality_flag(ratio)
+        "quality_flag": volume_quality_flag(ratio),
+        "data_quality_flags": market_data_quality_flags(item)
     }
 
 
@@ -643,7 +656,7 @@ def save_reports(results, generated_at):
     fields = [
         "symbol", "code", "asset_category", "asset_category_label", "current_volume", "average_volume_20d",
         "volume_ratio", "volume_increase_percent", "attention_score", "liquidity_percentile", "close_price",
-        "price_change_percent", "trade_value", "quality_flag", "generated_at_jalali"
+        "price_change_percent", "trade_value", "quality_flag", "data_quality_flags", "generated_at_jalali"
     ]
     with open("volume_report.csv", "w", newline="", encoding="utf-8-sig") as file:
         writer = csv.DictWriter(file, fieldnames=fields)
