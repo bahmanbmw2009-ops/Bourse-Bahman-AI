@@ -11,7 +11,7 @@ from volume_scan import (
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports,
-    select_candidates_by_category,
+    select_candidates_by_category, build_fixed_income_fund_audit,
 )
 
 
@@ -74,6 +74,27 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(result[0]["instrument_count"], "2")
         self.assertIn("نمادالف", result[0]["sample_symbols"])
         self.assertIn("صندوقالف", result[1]["sample_symbols"])
+
+    def test_fixed_income_fund_audit_matches_exact_marketwatch_inscode(self):
+        payload = {"funds": [
+            {"mfName": "صندوق درآمد ثابت الف", "regNo": 123, "insCode": "1001"},
+            {"fundName": "صندوق درآمد ثابت ب", "instrument": {"insCode": "2002"}},
+            {"mfName": "بدون شناسه", "regNo": 456},
+        ]}
+        market = [
+            {"insCode": "1001", "lVal18AFC": "الف"},
+            {"insCode": "9999", "lVal18AFC": "نماد دیگر"},
+        ]
+        audit = build_fixed_income_fund_audit(payload, market)
+        self.assertEqual(len(audit), 3)
+        self.assertEqual(audit[0]["marketwatch_match"], "yes")
+        self.assertEqual(audit[0]["matched_symbols"], "الف")
+        self.assertEqual(audit[1]["marketwatch_match"], "no")
+        self.assertEqual(audit[2]["ins_codes"], "")
+
+    def test_fixed_income_fund_audit_rejects_unexpected_funds_schema(self):
+        with self.assertRaisesRegex(ValueError, "funds must be a list"):
+            build_fixed_income_fund_audit({"funds": {}}, [])
 
     def test_market_watch_retries_empty_response_then_succeeds(self):
         with patch("volume_scan.get_json", side_effect=[
