@@ -467,7 +467,8 @@ class VolumeScannerTests(unittest.TestCase):
         results = [{
             "symbol": "نماد الف", "asset_category": "common_stock",
             "current_volume": 1000, "average_volume_20d": 500,
-            "volume_ratio": 2.0, "attention_score": 70,
+            "volume_ratio": 2.0, "volume_increase_percent": 100.0,
+            "attention_score": 70,
         }]
         with tempfile.TemporaryDirectory() as directory:
             previous = os.getcwd()
