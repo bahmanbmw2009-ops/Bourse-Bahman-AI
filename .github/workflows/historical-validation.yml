@@ -1,0 +1,40 @@
+name: Historical BourseAI Validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bourse-ai-historical-validation
+  cancel-in-progress: false
+
+jobs:
+  historical-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile sources and run unit tests
+        run: |
+          python -m compileall -q .
+          python -m unittest discover -s tests -v
+      - name: Run historical validation (no Telegram delivery)
+        run: python run_historical_validation.py
+      - name: Upload historical validation outputs
+        if: always() && hashFiles('historical_validation_*.csv', 'historical_validation_report.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: bourseai-historical-validation
+          path: |
+            historical_validation_summary.csv
+            historical_validation_signals.csv
+            historical_validation_report.txt
+          if-no-files-found: ignore
+          retention-days: 30
