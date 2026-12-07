@@ -266,8 +266,8 @@ class VolumeScannerTests(unittest.TestCase):
             "volume_ratio": 3.0,
             "volume_increase_percent": 200.0,
         }], datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")))
-        self.assertIn("\\n🔹 صندوق طلا", report)
-        self.assertNotIn("\\\\n🔹", report)
+        self.assertIn("\n🔹 صندوق طلا", report)
+        self.assertNotIn("\\n🔹", report)
 
     def test_empty_report_is_explained(self):
         report = build_report([], datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")))
