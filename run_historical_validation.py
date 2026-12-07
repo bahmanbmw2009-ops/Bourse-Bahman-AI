@@ -1,0 +1,165 @@
+"""Run a local historical validation of the ordinary-share ranking.
+
+This utility never sends Telegram messages. It writes CSV/TXT evidence files.
+"""
+import csv
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from historical_validation import build_historical_signals, summarize_historical_signals
+from volume_scan import (
+    BASE, HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS, TEHRAN,
+    classify_instrument, get_json, get_market_watch_rows, load_asset_classification,
+    market_volume, number, persian_number, sort_candidates_by_liquidity,
+    to_persian_digits,
+)
+
+VALIDATION_HISTORY_ROWS = 90
+MAX_VALIDATION_SYMBOLS = 200
+OUTPUT_SUMMARY = "historical_validation_summary.csv"
+OUTPUT_SIGNALS = "historical_validation_signals.csv"
+OUTPUT_TEXT = "historical_validation_report.txt"
+
+
+def select_validation_universe(market_rows, mapping, limit=MAX_VALIDATION_SYMBOLS):
+    """Select the most liquid currently listed ordinary shares with live volume."""
+    candidates = []
+    for row in market_rows:
+        if classify_instrument(row, mapping) != "common_stock":
+            continue
+        code = row.get("insCode") or row.get("inscode")
+        volume = market_volume(row)
+        if not code or volume <= 0:
+            continue
+        trade_value = number(row.get("qTotCap", row.get("qtc")))
+        candidates.append({
+            "code": str(code),
+            "symbol": (
+                row.get("lVal18AFC") or row.get("lva")
+                or row.get("lVal30") or row.get("lvc") or str(code)
+            ),
+            "volume": volume,
+            "trade_value": trade_value,
+        })
+    return sort_candidates_by_liquidity(candidates)[:limit]
+
+
+def fetch_symbol_history(candidate, rows=VALIDATION_HISTORY_ROWS):
+    """Fetch one symbol's daily closing-price history."""
+    url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{candidate['code']}/{rows}"
+    payload = get_json(url, attempts=4)
+    history = payload.get("closingPriceDaily", []) if isinstance(payload, dict) else []
+    if not isinstance(history, list):
+        raise ValueError("Unexpected TSETMC closingPriceDaily schema")
+    return candidate["symbol"], history
+
+
+def fetch_validation_histories(candidates):
+    """Fetch histories concurrently and preserve per-symbol failure diagnostics."""
+    histories, failures = {}, []
+    with ThreadPoolExecutor(max_workers=HISTORY_WORKERS) as executor:
+        futures = {
+            executor.submit(fetch_symbol_history, item): item for item in candidates
+        }
+        for future in as_completed(futures):
+            candidate = futures[future]
+            try:
+                symbol, rows = future.result()
+                if len(rows) >= 16:
+                    histories[symbol] = rows
+                else:
+                    failures.append((candidate["symbol"], "insufficient_history"))
+            except Exception as error:
+                failures.append((candidate["symbol"], type(error).__name__))
+    return histories, failures
+
+
+def save_validation_outputs(signals, summary, failures):
+    """Save machine-readable details and a concise Persian customer-safe report."""
+    with open(OUTPUT_SUMMARY, "w", newline="", encoding="utf-8-sig") as file:
+        fields = [
+            "horizon_sessions", "samples", "average_return_pct",
+            "median_return_pct", "positive_rate_pct", "best_return_pct",
+            "worst_return_pct",
+        ]
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        for horizon, metrics in sorted(summary.items()):
+            writer.writerow({"horizon_sessions": horizon, **metrics})
+
+    with open(OUTPUT_SIGNALS, "w", newline="", encoding="utf-8-sig") as file:
+        fields = [
+            "date", "symbol", "attention_score", "volume_ratio", "close",
+            "return_1d_pct", "return_3d_pct", "return_5d_pct",
+        ]
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        for item in signals:
+            row = {
+                "date": item["date"],
+                "symbol": item["symbol"],
+                "attention_score": item["attention_score"],
+                "volume_ratio": round(item["volume_ratio"], 3),
+                "close": item["close"],
+            }
+            for horizon in (1, 3, 5):
+                future = item["future_closes"].get(horizon)
+                row[f"return_{horizon}d_pct"] = (
+                    round((future / item["close"] - 1) * 100, 3)
+                    if future and item["close"] else ""
+                )
+            writer.writerow(row)
+
+    lines = [
+        "گزارش اعتبارسنجی تاریخی رتبه‌بندی سهام عادی",
+        f"زمان اجرا: {datetime.now(TEHRAN).strftime('%Y-%m-%d %H:%M')} تهران",
+        f"تعداد سیگنال‌های منتخب: {to_persian_digits(len(signals))}",
+        f"تعداد نمادهای دارای خطا/داده ناکافی: {to_persian_digits(len(failures))}",
+        "",
+        "نتیجه بازده قیمت پایانی پس از انتخاب سه نماد برتر هر روز:",
+    ]
+    for horizon, metrics in sorted(summary.items()):
+        avg = metrics["average_return_pct"]
+        median_value = metrics["median_return_pct"]
+        win = metrics["positive_rate_pct"]
+        lines.append(
+            f"{to_persian_digits(horizon)} روز: "
+            f"نمونه {to_persian_digits(metrics['samples'])} | "
+            f"میانگین {persian_number(avg, 3, signed=True) if avg is not None else '—'}٪ | "
+            f"میانه {persian_number(median_value, 3, signed=True) if median_value is not None else '—'}٪ | "
+            f"نرخ بازده مثبت {persian_number(win, 1) if win is not None else '—'}٪"
+        )
+    lines.extend([
+        "",
+        "محدودیت مهم: جهان نمادها از فهرست فعلی بازار ساخته شده است؛ بنابراین سوگیری بقا دارد.",
+        "این آزمون شامل کارمزد، دامنه نوسان، صف، توقف نماد و لغزش قیمت نیست.",
+        "نتیجه صرفاً ارزیابی غربالگر است و سیگنال یا تضمین بازده محسوب نمی‌شود.",
+    ])
+    with open(OUTPUT_TEXT, "w", encoding="utf-8") as file:
+        file.write("\\n".join(lines) + "\\n")
+
+
+def main():
+    market_rows = get_market_watch_rows()
+    config, mapping = load_asset_classification()
+    candidates = select_validation_universe(market_rows, mapping)
+    print(
+        f"Historical validation universe: {len(candidates)} ordinary shares; "
+        f"{VALIDATION_HISTORY_ROWS} daily rows requested per symbol"
+    )
+    histories, failures = fetch_validation_histories(candidates)
+    signals = build_historical_signals(histories)
+    summary = summarize_historical_signals(signals)
+    save_validation_outputs(signals, summary, failures)
+    print(
+        f"Validation complete: {len(histories)} histories; {len(signals)} top-ranked signals; "
+        f"{len(failures)} failures"
+    )
+    for horizon, metrics in sorted(summary.items()):
+        print(f"{horizon} sessions: {metrics}")
+    print(f"Saved: {OUTPUT_SUMMARY}, {OUTPUT_SIGNALS}, {OUTPUT_TEXT}")
+
+
+if __name__ == "__main__":
+    main()
