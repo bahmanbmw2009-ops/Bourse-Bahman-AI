@@ -245,6 +245,31 @@ def volume_quality_flag(ratio):
     return "عادی"
 
 
+def apply_attention_score(results):
+    """Score unusual-volume attention using volume expansion and relative traded value."""
+    valued = sorted(
+        number(item.get("trade_value")) for item in results
+        if number(item.get("trade_value")) > 0
+    )
+    for item in results:
+        value = number(item.get("trade_value"))
+        if value > 0 and valued:
+            lower = sum(candidate < value for candidate in valued)
+            equal = sum(candidate == value for candidate in valued)
+            liquidity_percentile = 100 * (lower + (equal - 1) / 2) / max(1, len(valued) - 1)
+            if len(valued) == 1:
+                liquidity_percentile = 100.0
+        else:
+            liquidity_percentile = 50.0
+        volume_component = min(max(number(item.get("volume_ratio")), 0.0), 10.0) / 10.0
+        item["liquidity_percentile"] = round(liquidity_percentile, 1)
+        item["attention_score"] = round(70 * volume_component + 30 * liquidity_percentile / 100)
+    results.sort(
+        key=lambda item: (item.get("attention_score", 0), number(item.get("volume_ratio")), number(item.get("trade_value"))),
+        reverse=True,
+    )
+    return results
+
 def build_report(results, generated_at):
     lines = [
         "📊 گزارش حجم غیرعادی بورس",
@@ -263,7 +288,7 @@ def build_report(results, generated_at):
         lines.append(f"🔹 {category_label} | {to_persian_digits(min(len(items), TOP_RESULTS_PER_CATEGORY))} نماد برتر")
         for item in items[:TOP_RESULTS_PER_CATEGORY]:
             rank += 1
-            lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | حجم: {persian_number(item['current_volume'])}")
+            lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | امتیاز توجه: {persian_number(item.get('attention_score', 0))}/۱۰۰ | حجم: {persian_number(item['current_volume'])}")
             lines.append(
                 f"   میانگین: {persian_number(item['average_volume_20d'])} | "
                 f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
@@ -588,7 +613,7 @@ def scan_market():
     else:
         print(f"History failure summary: 0/{len(candidates)} failed")
 
-    results.sort(key=lambda item: item["volume_ratio"], reverse=True)
+    apply_attention_score(results)
     return results, failed, len(candidates)
 
 
@@ -614,7 +639,7 @@ def scan_summary_text(received_count, excluded_count, eligible_count, historical
 def save_reports(results, generated_at):
     fields = [
         "symbol", "code", "asset_category", "asset_category_label", "current_volume", "average_volume_20d",
-        "volume_ratio", "volume_increase_percent", "close_price",
+        "volume_ratio", "volume_increase_percent", "attention_score", "liquidity_percentile", "close_price",
         "price_change_percent", "trade_value", "quality_flag", "generated_at_jalali"
     ]
     with open("volume_report.csv", "w", newline="", encoding="utf-8-sig") as file:
