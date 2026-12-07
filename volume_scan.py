@@ -700,6 +700,11 @@ def save_reports(results, generated_at):
         file.write(build_report(results, generated_at) + "\n")
 
 
+def telegram_delivery_enabled():
+    """Return whether this run is explicitly allowed to post to Telegram."""
+    return os.environ.get("SEND_TELEGRAM", "true").strip().lower() in {"1", "true", "yes"}
+
+
 def main():
     generated_at = datetime.now(TEHRAN)
     results, failed, checked = scan_market()
@@ -713,7 +718,7 @@ def main():
         f"traded value {coverage['trade_value']}/{coverage['total']}"
     )
     print("CSV/TXT reports saved.")
-    if os.environ.get("SEND_TELEGRAM", "true").strip().lower() in {"1", "true", "yes"}:
+    if telegram_delivery_enabled():
         send_message(build_report(results, generated_at))
         print("Telegram message sent.")
     else:
