@@ -8,6 +8,18 @@ on:
       - "tests/**"
       - ".github/workflows/daily-volume-report.yml"
   workflow_dispatch:
+    inputs:
+      asset_categories:
+        description: "گروه دارایی برای اسکن"
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - common_stock
+          - rights
+          - gold_fund
+          - investment_fund
   schedule:
     # 12:45 UTC = 16:15 Tehran; Saturday through Wednesday
     - cron: "45 12 * * 0-3,6"
@@ -34,7 +46,7 @@ jobs:
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          ASSET_CATEGORIES: ${{ vars.ASSET_CATEGORIES }}
+          ASSET_CATEGORIES: ${{ inputs.asset_categories || vars.ASSET_CATEGORIES || 'all' }}
         run: |
           python -m unittest discover -s tests -v
           python volume_scan.py
