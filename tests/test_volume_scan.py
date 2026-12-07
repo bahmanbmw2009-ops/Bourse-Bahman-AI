@@ -11,6 +11,7 @@ from volume_scan import (
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports,
+    select_candidates_by_category,
 )
 
 
@@ -91,6 +92,46 @@ class VolumeScannerTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "no symbols after 2 attempts"):
                 get_market_watch_rows(attempts=2)
         self.assertEqual(fetch.call_count, 2)
+
+    def test_scan_capacity_is_reserved_for_each_asset_category(self):
+        candidates = []
+        for category, count, base_volume in (
+            ("common_stock", 150, 10000),
+            ("rights", 40, 5000),
+            ("gold_fund", 60, 3000),
+            ("investment_fund", 60, 2000),
+        ):
+            for index in range(count):
+                candidates.append({
+                    "asset_category": category,
+                    "code": f"{category}-{index}",
+                    "volume": base_volume - index,
+                })
+        selected = select_candidates_by_category(
+            candidates,
+            {"common_stock", "rights", "gold_fund", "investment_fund"},
+            200,
+        )
+        counts = {}
+        for item in selected:
+            counts[item["asset_category"]] = counts.get(item["asset_category"], 0) + 1
+        self.assertEqual(len(selected), 200)
+        self.assertEqual(counts, {
+            "common_stock": 100,
+            "rights": 20,
+            "gold_fund": 40,
+            "investment_fund": 40,
+        })
+        self.assertEqual(len({item["code"] for item in selected}), 200)
+
+    def test_single_category_keeps_full_scan_capacity(self):
+        candidates = [
+            {"asset_category": "common_stock", "code": str(i), "volume": 1000 - i}
+            for i in range(250)
+        ]
+        selected = select_candidates_by_category(candidates, {"common_stock"}, 200)
+        self.assertEqual(len(selected), 200)
+        self.assertEqual(selected[0]["volume"], 1000)
 
     def test_volume_ratio(self):
         average, ratio = calculate_volume_ratio(300, [100] * 20)
