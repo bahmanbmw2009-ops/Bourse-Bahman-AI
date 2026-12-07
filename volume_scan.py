@@ -24,7 +24,13 @@ MAX_SYMBOLS = 200
 HISTORY_DAYS = 25
 AVERAGE_DAYS = 20
 MIN_HISTORY_DAYS = 10
-TOP_RESULTS = 5
+TOP_RESULTS_PER_CATEGORY = 3
+CATEGORY_SCAN_LIMITS = {
+    "common_stock": 100,
+    "rights": 20,
+    "gold_fund": 40,
+    "investment_fund": 40,
+}
 HISTORY_WORKERS = 8
 REQUEST_TIMEOUT_SECONDS = 12
 TEHRAN = ZoneInfo("Asia/Tehran")
@@ -238,26 +244,31 @@ def build_report(results, generated_at):
     ]
     if not results:
         lines.append("نمادی با داده تاریخی کافی برای رتبه‌بندی پیدا نشد.")
-        return "\n".join(lines)
-    for rank, item in enumerate(results[:TOP_RESULTS], 1):
-        category_label = item.get("asset_category_label") or item.get("asset_category") or "سهام عادی"
-        lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | {category_label} | حجم: {persian_number(item['current_volume'])}")
-        lines.append(
-            f"   میانگین: {persian_number(item['average_volume_20d'])} | "
-            f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
-            f"افزایش حجم نسبت به میانگین: {persian_number(item['volume_increase_percent'], 1, signed=True)}٪"
-        )
-        if item.get("close_price") is not None:
-            lines.append(f"   قیمت پایانی: {persian_number(item['close_price'])} ریال")
-        if item.get("price_change_percent") is not None:
+        return "\\n".join(lines)
+    categories = {}
+    for item in results:
+        categories.setdefault(item.get("asset_category", "common_stock"), []).append(item)
+    rank = 0
+    for category, items in categories.items():
+        category_label = items[0].get("asset_category_label") or category
+        lines.append(f"\\n🔹 {category_label} | {to_persian_digits(min(len(items), TOP_RESULTS_PER_CATEGORY))} نماد برتر")
+        for item in items[:TOP_RESULTS_PER_CATEGORY]:
+            rank += 1
+            lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | حجم: {persian_number(item['current_volume'])}")
             lines.append(
-                f"   تغییر قیمت پایانی: {persian_number(item['price_change_percent'], 2, signed=True)}٪"
+                f"   میانگین: {persian_number(item['average_volume_20d'])} | "
+                f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
+                f"افزایش حجم نسبت به میانگین: {persian_number(item['volume_increase_percent'], 1, signed=True)}٪"
             )
-        if item.get("trade_value") is not None:
-            lines.append(f"   ارزش معاملات: {persian_number(item['trade_value'])} ریال")
-        flag = item.get("quality_flag") or volume_quality_flag(item["volume_ratio"])
-        if flag != "عادی":
-            lines.append(f"   ⚠️ برچسب کنترل کیفیت: {flag}")
+            if item.get("close_price") is not None:
+                lines.append(f"   قیمت پایانی: {persian_number(item['close_price'])} ریال")
+            if item.get("price_change_percent") is not None:
+                lines.append(f"   تغییر قیمت پایانی: {persian_number(item['price_change_percent'], 2, signed=True)}٪")
+            if item.get("trade_value") is not None:
+                lines.append(f"   ارزش معاملات: {persian_number(item['trade_value'])} ریال")
+            flag = item.get("quality_flag") or volume_quality_flag(item["volume_ratio"])
+            if flag != "عادی":
+                lines.append(f"   ⚠️ برچسب کنترل کیفیت: {flag}")
     lines.extend(["", "⚠️ این گزارش صرفاً غربالگری حجم است، نه سیگنال خرید یا فروش."])
     return "\n".join(lines)
 
@@ -345,6 +356,31 @@ def get_market_watch_rows(attempts=3):
     )
 
 
+def select_candidates_by_category(candidates, selected_categories, max_total=MAX_SYMBOLS):
+    """Reserve history-scan capacity for each selected asset class, then redistribute unused slots."""
+    if len(selected_categories) <= 1:
+        return sorted(candidates, key=lambda item: item["volume"], reverse=True)[:max_total]
+    by_category = {}
+    for item in candidates:
+        by_category.setdefault(item["asset_category"], []).append(item)
+    for items in by_category.values():
+        items.sort(key=lambda item: item["volume"], reverse=True)
+    selected, selected_codes = [], set()
+    for category in sorted(selected_categories):
+        quota = CATEGORY_SCAN_LIMITS.get(category, 0)
+        for item in by_category.get(category, [])[:quota]:
+            selected.append(item)
+            selected_codes.add(item["code"])
+    remaining = [
+        item for category in selected_categories
+        for item in by_category.get(category, [])
+        if item["code"] not in selected_codes
+    ]
+    remaining.sort(key=lambda item: item["volume"], reverse=True)
+    selected.extend(remaining[:max(0, max_total - len(selected))])
+    return sorted(selected, key=lambda item: item["volume"], reverse=True)
+
+
 def scan_market():
     print("Bourse AI - Unusual Volume Scanner")
     print(f"Historical scan config: {MAX_SYMBOLS} symbols, {HISTORY_WORKERS} workers, {REQUEST_TIMEOUT_SECONDS}s request timeout")
@@ -385,7 +421,19 @@ def scan_market():
             })
     eligible_company_count = len(candidates)
     candidates.sort(key=lambda item: item["volume"], reverse=True)
-    candidates = candidates[:MAX_SYMBOLS]
+    category_candidate_counts = {
+        category: sum(item["asset_category"] == category for item in candidates)
+        for category in sorted(selected_categories)
+    }
+    candidates = select_candidates_by_category(candidates, selected_categories, MAX_SYMBOLS)
+    category_selected_counts = {
+        category: sum(item["asset_category"] == category for item in candidates)
+        for category in sorted(selected_categories)
+    }
+    print("Category capacity: " + "; ".join(
+        f"{category} {category_selected_counts[category]}/{category_candidate_counts[category]}"
+        for category in sorted(selected_categories)
+    ))
     print(f"Selected asset categories: {', '.join(sorted(selected_categories))}")
     print(
         f"Received {len(rows)} symbols; excluded {excluded_instrument_types} "
