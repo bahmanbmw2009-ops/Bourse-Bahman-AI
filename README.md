@@ -11,7 +11,7 @@ Automated Iranian stock-market screening using public TSETMC market data and Tel
 - Groups the Telegram report by asset category and shows up to three top-ranked candidates per category.
 - Compares current-session volume with up to 20 completed previous sessions and requires at least 10 usable historical sessions.
 - Ranks unusual-volume candidates and reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
-- Sends the top five results to Telegram and saves CSV/TXT reports plus TSETMC classification and fixed-income fund audit CSVs.
+- Sends up to three top-ranked candidates per selected asset category to Telegram and saves CSV/TXT reports plus TSETMC classification and fixed-income fund audit CSVs.
 - Formats report numbers in Persian digits and timestamps in the Solar Hijri calendar.
 
 The volume ratio is today's traded volume divided by the average volume of prior completed sessions. A 2.0x ratio means today's volume is twice its historical average. This is a screening report, not a buy/sell signal.
