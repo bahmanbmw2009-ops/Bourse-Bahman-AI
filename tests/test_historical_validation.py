@@ -32,6 +32,17 @@ class HistoricalValidationTests(unittest.TestCase):
         self.assertEqual(summary[3]["average_return_pct"], 3.0)
         self.assertEqual(summary[5]["average_return_pct"], 5.0)
 
+
+    def test_missing_volume_does_not_shift_forward_session_horizon(self):
+        rows = make_rows([100] * 10 + [500, 100, 100, 100, 100, 100],
+                         [1000] * 10 + [1000, 1010, 1020, 1030, 1040, 1050])
+        rows[11].pop("qTotTran5J")
+        rows[11].pop("qTotCap")
+        signals = build_historical_signals({"نمادالف": rows})
+        signal = next(item for item in signals if item["date"] == rows[10]["dEven"])
+        self.assertEqual(signal["future_closes"][1], 1010)
+        self.assertEqual(summarize_historical_signals([signal])[1]["average_return_pct"], 1.0)
+
     def test_only_top_three_symbols_per_day_are_selected(self):
         history = {}
         for index in range(5):
