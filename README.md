@@ -10,7 +10,7 @@ Automated Iranian stock-market screening using public TSETMC market data and Tel
 - Screens up to 200 eligible ordinary shares per run, subject to available market data.
 - The Telegram MVP report ranks up to three leading ordinary-share candidates.
 - Compares current-session volume with up to 20 completed previous sessions and requires at least 10 usable historical sessions.
-- Ranks unusual-volume candidates and reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
+- Ranks unusual-volume candidates with a transparent 0–100 attention score: 70% normalized relative-volume expansion (capped at 10x) and 30% traded-value percentile within the successfully ranked scan. Missing traded value receives a neutral liquidity component rather than being treated as zero. The score is a screening aid, not a recommendation. Reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
 - Sends up to three top-ranked ordinary-share candidates to Telegram and saves CSV/TXT reports plus a TSETMC classification audit.
 - Formats report numbers in Persian digits and timestamps in the Solar Hijri calendar.
 
@@ -52,4 +52,4 @@ Never commit bot tokens or hardcode them in source files.
 
 The scanner depends on the public TSETMC API and its response schema, which may change or be temporarily unavailable. Unit tests validate classification and calculation logic, but do not replace live-data validation.
 
-The historical screening universe is capped at 200 eligible instruments selected by current traded volume. Lower-volume instruments may be missed even if their relative volume increase is high. Ranking uses traded volume and does not by itself account for free float, market capitalization, price movement, liquidity quality, or trading restrictions.
+The historical screening universe is capped at 200 eligible instruments prioritized by traded value where available, with volume as a fallback only when traded value is unavailable for the whole candidate set. Lower-liquidity instruments may be missed even if their relative volume increase is high. The attention score is relative to the screened results and does not account for free float, market capitalization, order-book depth, price trend quality, or trading restrictions.
