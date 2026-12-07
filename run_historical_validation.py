@@ -12,7 +12,7 @@ from volume_scan import (
     BASE, HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS, TEHRAN,
     classify_instrument, get_json, get_market_watch_rows, load_asset_classification,
     market_volume, number, persian_number, sort_candidates_by_liquidity,
-    to_persian_digits,
+    to_persian_digits, jalali_datetime_text,
 )
 
 VALIDATION_HISTORY_ROWS = 90
@@ -113,7 +113,7 @@ def save_validation_outputs(signals, summary, failures):
 
     lines = [
         "گزارش اعتبارسنجی تاریخی رتبه‌بندی سهام عادی",
-        f"زمان اجرا: {datetime.now(TEHRAN).strftime('%Y-%m-%d %H:%M')} تهران",
+        f"زمان اجرا: {jalali_datetime_text(datetime.now(TEHRAN))} تهران",
         f"تعداد سیگنال‌های منتخب: {to_persian_digits(len(signals))}",
         f"تعداد نمادهای دارای خطا/داده ناکافی: {to_persian_digits(len(failures))}",
         "",
