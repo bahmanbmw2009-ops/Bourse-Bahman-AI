@@ -34,7 +34,9 @@ CATEGORY_SCAN_LIMITS = {
     "gold_fund": 40,
     "investment_fund": 40,
 }
-HISTORY_WORKERS = 5
+HISTORY_WORKERS = int(os.environ.get("HISTORY_WORKERS", "5"))
+if HISTORY_WORKERS < 1 or HISTORY_WORKERS > 20:
+    raise ValueError("HISTORY_WORKERS must be between 1 and 20")
 REQUEST_TIMEOUT_SECONDS = 20
 TEHRAN = ZoneInfo("Asia/Tehran")
 
