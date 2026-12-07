@@ -53,5 +53,6 @@ jobs:
             volume_report.csv
             volume_report.txt
             asset_universe_audit.csv
+            fixed_income_fund_audit.csv
           if-no-files-found: ignore
           retention-days: 14
