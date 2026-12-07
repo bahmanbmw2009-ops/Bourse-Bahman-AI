@@ -357,6 +357,21 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("کنترل داده: قیمت پایانی ناموجود", report)
         self.assertIn("کنترل داده: ارزش معاملات ناموجود", report)
 
+    def test_report_shows_market_data_coverage(self):
+        report = build_report(
+            [{
+                "symbol": "نماد", "current_volume": 300,
+                "average_volume_20d": 100, "volume_ratio": 3.0,
+                "volume_increase_percent": 200.0, "attention_score": 50,
+                "close_price": 1200, "price_change_percent": 2.0,
+                "trade_value": None,
+            }],
+            datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
+        )
+        self.assertIn("پوشش داده در نمادهای رتبه‌بندی‌شده", report)
+        self.assertIn("قیمت پایانی ۱/۱", report)
+        self.assertIn("ارزش معاملات ۰/۱", report)
+
     def test_scan_summary_uses_asset_neutral_wording(self):
         summary = scan_summary_text(3811, 1200, 640, 200)
         self.assertIn("Received 3811 instruments", summary)
