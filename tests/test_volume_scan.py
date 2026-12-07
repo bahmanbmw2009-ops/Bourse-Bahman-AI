@@ -23,8 +23,12 @@ class VolumeScannerTests(unittest.TestCase):
         with patch.dict(os.environ, {"SEND_TELEGRAM": "false"}):
             self.assertFalse(telegram_delivery_enabled())
 
-    def test_telegram_delivery_remains_enabled_for_existing_production_runs(self):
+    def test_telegram_delivery_is_disabled_by_default(self):
         with patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(telegram_delivery_enabled())
+
+    def test_telegram_delivery_requires_explicit_enablement(self):
+        with patch.dict(os.environ, {"SEND_TELEGRAM": "true"}):
             self.assertTrue(telegram_delivery_enabled())
 
     def test_only_tse_and_farabourse_ordinary_shares_are_eligible(self):
