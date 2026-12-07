@@ -2,6 +2,15 @@ name: BourseAI Customer Preview (No Telegram)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'volume_scan.py'
+      - 'asset_classification.json'
+      - 'tests/**'
+      - 'requirements.txt'
+      - '.github/workflows/customer-preview.yml'
 
 permissions:
   contents: read
