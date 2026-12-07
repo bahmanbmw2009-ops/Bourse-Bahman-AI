@@ -256,6 +256,19 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(rows[0]["asset_category_label"], "سهام عادی")
         self.assertEqual(rows[0]["generated_at_jalali"], "۱۴۰۵/۰۹/۱۵ - ۱۶:۱۵")
 
+    def test_grouped_report_uses_real_line_breaks(self):
+        report = build_report([{
+            "symbol": "نماد",
+            "asset_category": "gold_fund",
+            "asset_category_label": "صندوق طلا",
+            "current_volume": 300,
+            "average_volume_20d": 100,
+            "volume_ratio": 3.0,
+            "volume_increase_percent": 200.0,
+        }], datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")))
+        self.assertIn("\\n🔹 صندوق طلا", report)
+        self.assertNotIn("\\\\n🔹", report)
+
     def test_empty_report_is_explained(self):
         report = build_report([], datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")))
         self.assertIn("پیدا نشد", report)
