@@ -53,3 +53,14 @@ Never commit bot tokens or hardcode them in source files.
 The scanner depends on the public TSETMC API and its response schema, which may change or be temporarily unavailable. Unit tests validate classification and calculation logic, but do not replace live-data validation.
 
 The historical screening universe is capped at 200 eligible instruments prioritized by traded value where available, with volume as a fallback only when traded value is unavailable for the whole candidate set. Lower-liquidity instruments may be missed even if their relative volume increase is high. The attention score is relative to the screened results and does not account for free float, market capitalization, order-book depth, price trend quality, or trading restrictions.
+
+
+## Historical ranking validation
+
+Run a separate historical evaluation (does not send Telegram messages):
+
+```bash
+python run_historical_validation.py
+```
+
+The utility requests up to 90 daily observations for the 200 most liquid currently listed ordinary shares, ranks the top three symbols per historical session using the same 70/30 volume/liquidity score, and reports subsequent 1-, 3-, and 5-session closing-price returns. It writes `historical_validation_summary.csv`, `historical_validation_signals.csv`, and `historical_validation_report.txt`. Results have current-universe survivorship bias and exclude transaction costs, price limits, suspensions, queues, and slippage; they must not be interpreted as executable strategy returns.
