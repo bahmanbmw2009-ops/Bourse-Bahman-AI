@@ -200,6 +200,20 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(ranked[1]["attention_score"], 56)
         self.assertEqual(ranked[2]["liquidity_percentile"], 50)
         self.assertEqual(ranked[2]["attention_score"], 29)
+
+    def test_equal_traded_values_receive_neutral_liquidity_percentile(self):
+        results = [
+            {"symbol": "الف", "volume_ratio": 2, "trade_value": 5000},
+            {"symbol": "ب", "volume_ratio": 2, "trade_value": 5000},
+            {"symbol": "ج", "volume_ratio": 2, "trade_value": 5000},
+        ]
+        ranked = apply_attention_score(results)
+        self.assertEqual(
+            [item["liquidity_percentile"] for item in ranked],
+            [50.0, 50.0, 50.0],
+        )
+        self.assertEqual([item["attention_score"] for item in ranked], [29, 29, 29])
+
     def test_volume_ratio(self):
         average, ratio = calculate_volume_ratio(300, [100] * 20)
         self.assertEqual(average, 100)
