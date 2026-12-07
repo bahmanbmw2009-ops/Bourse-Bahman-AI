@@ -189,9 +189,14 @@ class VolumeScannerTests(unittest.TestCase):
             result = scan_one_history(item)
         fetch.assert_called_once_with(
             "https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceDailyList/123/25",
-            attempts=3,
+            attempts=4,
         )
         self.assertEqual(result["volume_ratio"], 3.0)
+
+    def test_history_scan_uses_conservative_connection_settings(self):
+        from volume_scan import HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS
+        self.assertEqual(HISTORY_WORKERS, 5)
+        self.assertEqual(REQUEST_TIMEOUT_SECONDS, 20)
 
     def test_requires_minimum_history(self):
         average, ratio = calculate_volume_ratio(300, [100] * 9)
