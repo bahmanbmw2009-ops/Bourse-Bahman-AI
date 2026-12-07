@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from volume_scan import (
     apply_attention_score, build_report, calculate_volume_ratio, get_market_watch_rows, gregorian_to_jalali,
-    scan_one_history,
+    scan_one_history, market_data_quality_flags,
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports,
@@ -298,6 +298,17 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(volume_quality_flag(26.4), "جهش بسیار بالا")
         self.assertEqual(volume_quality_flag(3.0), "عادی")
 
+    def test_missing_market_fields_are_reported_as_data_quality_flags(self):
+        flags = market_data_quality_flags({
+            "close_price": None,
+            "trade_value": None,
+        })
+        self.assertEqual(flags, ["قیمت پایانی ناموجود", "ارزش معاملات ناموجود"])
+        self.assertEqual(
+            market_data_quality_flags({"close_price": 1200, "trade_value": 500000}),
+            [],
+        )
+
     def test_persian_digits_and_numbers(self):
         self.assertEqual(to_persian_digits("2026/12/06"), "۲۰۲۶/۱۲/۰۶")
         self.assertEqual(persian_number(1234567), "۱٬۲۳۴٬۵۶۷")
@@ -331,6 +342,20 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("تغییر قیمت پایانی: +۵٫۲۵٪", report)
         self.assertIn("ارزش معاملات: ۱٬۲۵۰٬۰۰۰ ریال", report)
         self.assertNotIn("اختلاف:", report)
+
+    def test_report_discloses_missing_live_market_fields(self):
+        report = build_report(
+            [{
+                "symbol": "نماد", "current_volume": 300,
+                "average_volume_20d": 100, "volume_ratio": 3.0,
+                "volume_increase_percent": 200.0, "attention_score": 50,
+                "close_price": None, "trade_value": None,
+                "data_quality_flags": ["قیمت پایانی ناموجود", "ارزش معاملات ناموجود"],
+            }],
+            datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
+        )
+        self.assertIn("کنترل داده: قیمت پایانی ناموجود", report)
+        self.assertIn("کنترل داده: ارزش معاملات ناموجود", report)
 
     def test_scan_summary_uses_asset_neutral_wording(self):
         summary = scan_summary_text(3811, 1200, 640, 200)
