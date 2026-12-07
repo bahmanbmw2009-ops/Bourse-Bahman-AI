@@ -2,11 +2,12 @@ import unittest
 import csv
 import os
 import tempfile
+from unittest.mock import patch
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from volume_scan import (
-    build_report, calculate_volume_ratio, gregorian_to_jalali,
+    build_report, calculate_volume_ratio, get_market_watch_rows, gregorian_to_jalali,
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports,
@@ -72,6 +73,24 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(result[0]["instrument_count"], "2")
         self.assertIn("نمادالف", result[0]["sample_symbols"])
         self.assertIn("صندوقالف", result[1]["sample_symbols"])
+
+    def test_market_watch_retries_empty_response_then_succeeds(self):
+        with patch("volume_scan.get_json", side_effect=[
+            {"marketwatch": []},
+            {"marketwatch": [{"insCode": "123"}]},
+        ]) as fetch, patch("volume_scan.time.sleep") as sleep:
+            rows = get_market_watch_rows(attempts=3)
+        self.assertEqual(rows, [{"insCode": "123"}])
+        self.assertEqual(fetch.call_count, 2)
+        sleep.assert_called_once_with(1)
+
+    def test_market_watch_fails_after_repeated_empty_responses(self):
+        with patch("volume_scan.get_json", return_value={"marketwatch": []}) as fetch, patch(
+            "volume_scan.time.sleep"
+        ):
+            with self.assertRaisesRegex(RuntimeError, "no symbols after 2 attempts"):
+                get_market_watch_rows(attempts=2)
+        self.assertEqual(fetch.call_count, 2)
 
     def test_volume_ratio(self):
         average, ratio = calculate_volume_ratio(300, [100] * 20)
