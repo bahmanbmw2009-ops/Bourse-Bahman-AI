@@ -736,11 +736,11 @@ def validate_report_artifacts(results, generated_at, csv_path="volume_report.csv
         report_text = file.read()
     if not report_text.strip():
         raise RuntimeError("Customer TXT report is empty")
-    if len(report_text.rstrip("\\n")) > 4096:
+    if len(report_text.rstrip("\n")) > 4096:
         raise RuntimeError("Customer TXT report exceeds Telegram's 4096-character message limit")
     return {
         "csv_rows": len(rows),
-        "report_characters": len(report_text.rstrip("\\n")),
+        "report_characters": len(report_text.rstrip("\n")),
         "categories": sorted({row["asset_category"] for row in rows}),
     }
 
