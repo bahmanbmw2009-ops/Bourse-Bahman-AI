@@ -21,7 +21,9 @@ MARKET_URL = (
     "&paperTypes%5B8%5D=9&showTraded=true"
     "&withBestLimits=false&hEven=0&RefID=0"
 )
-MAX_SYMBOLS = 200
+MAX_SYMBOLS = int(os.environ.get("MAX_SYMBOLS", "200"))
+if MAX_SYMBOLS < 1:
+    raise ValueError("MAX_SYMBOLS must be a positive integer")
 HISTORY_DAYS = 25
 AVERAGE_DAYS = 20
 MIN_HISTORY_DAYS = 10
