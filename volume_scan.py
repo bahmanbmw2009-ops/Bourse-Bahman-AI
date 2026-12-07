@@ -367,7 +367,7 @@ def _extract_ins_codes(value):
 
 
 def build_fixed_income_fund_audit(fund_payload, market_rows):
-    """Cross-reference official Fund/GetFunds/4 records with MarketWatch by exact insCode."""
+    """Audit Fund/GetFunds/4 registry metadata; match only when an explicit insCode exists."""
     funds = fund_payload.get("funds", []) if isinstance(fund_payload, dict) else []
     if not isinstance(funds, list):
         raise ValueError("Unexpected Fund/GetFunds/4 response: funds must be a list")
@@ -390,7 +390,15 @@ def build_fixed_income_fund_audit(fund_payload, market_rows):
             "record_number": index,
             "fund_name": str(names[0]) if names else "",
             "registration_number": str(fund.get("regNo") or fund.get("registrationNumber") or ""),
+            "fix_income_type": str(fund.get("fixIncome") or ""),
+            "provider_fund_type": str(fund.get("fundType") or ""),
+            "investment_number": str(fund.get("insInvNo") or ""),
             "ins_codes": " | ".join(codes),
+            "match_status": (
+                "exact_insCode_match" if matched else
+                "no_insCode_in_fund_record" if not codes else
+                "insCode_not_in_marketwatch"
+            ),
             "marketwatch_match": "yes" if matched else "no",
             "matched_symbols": " | ".join(
                 str(market_by_code[code].get("lVal18AFC") or market_by_code[code].get("lva") or code)
@@ -404,7 +412,8 @@ def build_fixed_income_fund_audit(fund_payload, market_rows):
 def save_fixed_income_fund_audit(audit):
     """Persist fund endpoint evidence for manual schema validation; does not enable classification."""
     fields = [
-        "record_number", "fund_name", "registration_number", "ins_codes",
+        "record_number", "fund_name", "registration_number", "fix_income_type",
+        "provider_fund_type", "investment_number", "ins_codes", "match_status",
         "marketwatch_match", "matched_symbols", "source_keys",
     ]
     with open("fixed_income_fund_audit.csv", "w", newline="", encoding="utf-8-sig") as file:
@@ -412,7 +421,12 @@ def save_fixed_income_fund_audit(audit):
         writer.writeheader()
         writer.writerows(audit)
     matched = sum(item["marketwatch_match"] == "yes" for item in audit)
-    print(f"Fixed-income fund audit: {len(audit)} fund records; {matched} exact MarketWatch insCode matches")
+    unresolved = sum(item.get("match_status") == "no_insCode_in_fund_record" for item in audit)
+    print(
+        f"Fixed-income fund registry audit (GetFunds/4): {len(audit)} records; "
+        f"{matched} exact MarketWatch insCode matches; "
+        f"{unresolved} records contain no insCode field"
+    )
 
 def get_market_watch_rows(attempts=3):
     """Fetch a non-empty MarketWatch payload, retrying empty responses as transient failures."""
