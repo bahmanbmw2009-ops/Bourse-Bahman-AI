@@ -58,16 +58,17 @@ class VolumeScannerTests(unittest.TestCase):
     def test_unset_asset_categories_defaults_to_all_verified_categories(self):
         with patch.dict("os.environ", {"ASSET_CATEGORIES": ""}):
             selected = selected_asset_categories()
-        self.assertEqual(selected, {
-            "common_stock", "rights", "gold_fund", "investment_fund"
-        })
+        self.assertEqual(selected, {"common_stock"})
 
     def test_all_asset_categories_excludes_unverified_empty_mappings(self):
         with patch.dict("os.environ", {"ASSET_CATEGORIES": "all"}):
             selected = selected_asset_categories()
-        self.assertEqual(selected, {
-            "common_stock", "rights", "gold_fund", "investment_fund"
-        })
+        self.assertEqual(selected, {"common_stock"})
+
+    def test_explicit_category_selection_remains_available_for_future_rollout(self):
+        with patch.dict("os.environ", {"ASSET_CATEGORIES": "gold_fund"}):
+            selected = selected_asset_categories()
+        self.assertEqual(selected, {"gold_fund"})
 
     def test_classification_audit_groups_codes_and_sample_symbols(self):
         rows = [
