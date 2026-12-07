@@ -1,28 +1,39 @@
 # Bourse Bahman AI
 
-Automated Iranian stock-market volume screening using public TSETMC market data.
+Automated Iranian stock-market screening using public TSETMC market data and Telegram delivery.
 
-## What it does
+## Current capabilities
 
-- Receives the available market symbols from TSETMC.
-- Supports selectable instrument categories through `ASSET_CATEGORIES` (`common_stock`, `rights`, `gold_fund`, `investment_fund`, `fixed_income_fund`, or `all`).
-- Uses `asset_classification.json` as an explicit registry of verified TSETMC `flow:yVal` pairs. Currently only ordinary shares are mapped (`1:300`, `2:300`); rights and fund mappings remain disabled until confirmed by the live audit. Unknown and unmapped pairs are excluded rather than guessed.
-- Selects up to 200 eligible shares with the highest current traded volume for historical screening.
-- Compares current session volume with up to 20 completed previous sessions.
-- Requires at least 10 usable historical sessions before ranking a symbol.
-- Creates `volume_report.csv` and `volume_report.txt`, then sends the top five results to Telegram.
-- Saves `asset_universe_audit.csv` with observed TSETMC `flow`/`yVal` combinations and sample symbols. This supports verified classification of rights and fund types without guessing code meanings.
-- Each CSV row and Telegram result includes the asset category label.
-- Logs the number of received symbols, excluded instruments, eligible shares, historical checks, failed history requests, and live coverage of price/change/traded-value fields before Telegram delivery.
+- Reads the live TSETMC MarketWatch universe.
+- Screens ordinary shares, rights, gold funds, and investment funds using an explicit registry of verified `flow:yVal` pairs in `asset_classification.json`.
+- Supports selecting one asset category or all currently verified categories in the GitHub Actions manual-run menu.
+- Selects up to 200 eligible instruments by current traded volume for historical screening.
+- Compares current-session volume with up to 20 completed previous sessions and requires at least 10 usable historical sessions.
+- Ranks unusual-volume candidates and reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
+- Sends the top five results to Telegram and saves CSV/TXT reports plus a TSETMC classification audit CSV.
+- Formats report numbers in Persian digits and timestamps in the Solar Hijri calendar.
 
-The ratio is today's traded volume divided by the average volume of prior completed sessions. A 2.0x ratio means twice the historical average. A 100% increase means today's volume is double the historical average. Extreme ratios are flagged for data review, not silently discarded. This is a screening report, not a buy/sell signal.
+The volume ratio is today's traded volume divided by the average volume of prior completed sessions. A 2.0x ratio means today's volume is twice its historical average. This is a screening report, not a buy/sell signal.
 
-## GitHub Actions setup
+## Verified instrument categories
 
-1. In **Settings → Secrets and variables → Actions**, add repository secret `BOT_TOKEN`.
+| Category | TSETMC `flow:yVal` pairs | Status |
+|---|---|---|
+| Ordinary shares | `1:300`, `2:303` | Enabled |
+| Rights | `1:400`, `2:403`, `4:404` | Enabled |
+| Gold funds | `7:380` | Enabled; periodically revalidate |
+| Investment funds | `1:305`, `2:305` | Enabled |
+| Fixed-income funds | No verified pair yet | Disabled pending instrument-level validation |
+
+Unknown and unmapped instruments are excluded rather than guessed. Fixed-income funds are deliberately not exposed as a selectable category until the live data can reliably distinguish them from other fund units.
+
+## GitHub Actions
+
+1. Add repository secret `BOT_TOKEN` under **Settings → Secrets and variables → Actions**.
 2. Add `TELEGRAM_CHAT_ID` only if the destination differs from `@Bourse_BahmanAI`. The bot must be allowed to post in the channel.
-3. Use **Actions → Daily Bourse Bahman AI Volume Report → Run workflow** for a manual test.
-4. The scheduled workflow runs Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). GitHub scheduled workflows may be delayed during busy periods.
+3. Open **Actions → Daily Bourse Bahman AI Volume Report → Run workflow** and choose `all`, `common_stock`, `rights`, `gold_fund`, or `investment_fund`.
+4. If no category is selected through a repository variable, scheduled runs default to all currently verified categories.
+5. The scheduled workflow runs Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). GitHub may delay scheduled workflows during busy periods.
 
 ## Local run
 
@@ -30,18 +41,13 @@ Python 3.12 is recommended.
 
 ```bash
 python -m unittest discover -s tests -v
-BOT_TOKEN="your-token" python volume_scan.py
+ASSET_CATEGORIES=all BOT_TOKEN="your-token" python volume_scan.py
 ```
 
 Never commit bot tokens or hardcode them in source files.
 
 ## Data limitations and validation
 
-The scanner depends on the public TSETMC API and its response schema, which may change or be temporarily unavailable. Unit tests validate the classification and calculation logic, but do not replace a live-data validation run against TSETMC. In particular, the availability and values of `flow` and `yVal` must be confirmed in the live MarketWatch response before treating the filtered universe as production-validated.
+The scanner depends on the public TSETMC API and its response schema, which may change or be temporarily unavailable. Unit tests validate classification and calculation logic, but do not replace live-data validation.
 
-The historical screening universe is capped at 200 eligible shares selected by current traded volume; lower-volume shares may be missed even if their relative volume increase is high. Ranking uses traded volume, not transaction value, and does not by itself account for free float, market capitalization, price movement, liquidity quality, or trading restrictions.
-
-
-## Instrument category selection
-
-Set the GitHub Actions repository variable `ASSET_CATEGORIES` to one or more comma-separated categories, for example `common_stock,gold_fund`, or set it to `all`. The default is `common_stock`. Categories with no verified code pairs in `asset_classification.json` intentionally return no instruments until the live audit confirms their exact TSETMC codes.
+The historical screening universe is capped at 200 eligible instruments selected by current traded volume. Lower-volume instruments may be missed even if their relative volume increase is high. Ranking uses traded volume and does not by itself account for free float, market capitalization, price movement, liquidity quality, or trading restrictions.
