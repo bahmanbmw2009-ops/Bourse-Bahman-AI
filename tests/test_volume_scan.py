@@ -206,6 +206,17 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(pcl_value, 2000000)
         self.assertEqual(market_price_and_value({"pc": 900, "py": 1000}), (900, -10.0, None))
         self.assertEqual(market_price_and_value({}), (None, None, None))
+        # TSETMC price=1 placeholders must not create false -100% reports.
+        self.assertEqual(
+            market_price_and_value({
+                "pClosing": 1, "py": 10000, "qTotCap": 5000, "qTotTran5J": 5000
+            }),
+            (None, None, None),
+        )
+        self.assertEqual(
+            market_price_and_value({"pClosing": 1, "py": 1, "qTotCap": 100000}),
+            (None, None, 100000),
+        )
 
     def test_market_volume_supports_tsetmc_schema_variants(self):
         self.assertEqual(market_volume({"qTotTran5J": "1250"}), 1250)
