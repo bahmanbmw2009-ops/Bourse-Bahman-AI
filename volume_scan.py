@@ -31,8 +31,8 @@ CATEGORY_SCAN_LIMITS = {
     "gold_fund": 40,
     "investment_fund": 40,
 }
-HISTORY_WORKERS = 8
-REQUEST_TIMEOUT_SECONDS = 12
+HISTORY_WORKERS = 5
+REQUEST_TIMEOUT_SECONDS = 20
 TEHRAN = ZoneInfo("Asia/Tehran")
 
 
@@ -104,7 +104,7 @@ def get_json(url, attempts=1):
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
             last_error = error
             if attempt + 1 < attempts:
-                time.sleep(attempt + 1)
+                time.sleep(2 ** attempt)
     raise RuntimeError(f"TSETMC request failed after {attempts} attempt(s): {last_error}")
 
 
@@ -289,7 +289,7 @@ def scan_one_history(item):
     """Fetch and score one symbol's completed daily history."""
     url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{item['code']}/{HISTORY_DAYS}"
     # Historical endpoints intermittently return HTTP 502/timeouts; retry transient failures.
-    history_data = get_json(url, attempts=3)
+    history_data = get_json(url, attempts=4)
     history = history_data.get("closingPriceDaily", [])
     if not isinstance(history, list):
         raise ValueError("Unexpected historical response format")
@@ -543,6 +543,7 @@ def scan_market():
         )
 
     results, failed = [], 0
+    failure_types = {}
     completed_count = 0
     with ThreadPoolExecutor(max_workers=HISTORY_WORKERS) as executor:
         futures = {executor.submit(scan_one_history, item): item for item in candidates}
@@ -554,10 +555,21 @@ def scan_market():
                     results.append(result)
             except Exception as error:
                 failed += 1
-                print(f"History error for {item['symbol']}: {str(error)[:160]}")
+                reason = type(error).__name__
+                failure_types[reason] = failure_types.get(reason, 0) + 1
+                print(f"History error for {item['symbol']} ({reason}): {str(error)[:160]}")
             completed_count += 1
             if completed_count % 10 == 0 or completed_count == len(candidates):
                 print(f"Processed {completed_count}/{len(candidates)}")
+    if failure_types:
+        summary = ", ".join(
+            f"{name}={count}" for name, count in sorted(
+                failure_types.items(), key=lambda entry: (-entry[1], entry[0])
+            )
+        )
+        print(f"History failure summary: {failed}/{len(candidates)} failed; {summary}")
+    else:
+        print(f"History failure summary: 0/{len(candidates)} failed")
 
     results.sort(key=lambda item: item["volume_ratio"], reverse=True)
     return results, failed, len(candidates)
