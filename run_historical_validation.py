@@ -137,7 +137,7 @@ def save_validation_outputs(signals, summary, failures):
         "نتیجه صرفاً ارزیابی غربالگر است و سیگنال یا تضمین بازده محسوب نمی‌شود.",
     ])
     with open(OUTPUT_TEXT, "w", encoding="utf-8") as file:
-        file.write("\\n".join(lines) + "\\n")
+        file.write(chr(10).join(lines) + chr(10))
 
 
 def main():
