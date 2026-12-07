@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from volume_scan import (
     build_report, calculate_volume_ratio, get_market_watch_rows, gregorian_to_jalali,
+    scan_one_history,
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports,
@@ -173,6 +174,24 @@ class VolumeScannerTests(unittest.TestCase):
         average, ratio = calculate_volume_ratio(300, [100] * 20)
         self.assertEqual(average, 100)
         self.assertEqual(ratio, 3)
+
+    def test_history_requests_enable_transient_retries(self):
+        item = {
+            "code": "123", "symbol": "نماد", "today": "14050916",
+            "volume": 300, "asset_category": "common_stock",
+            "asset_category_label": "سهام عادی",
+        }
+        history = {"closingPriceDaily": [
+            {"dEven": f"140509{day:02d}", "qTotTran5J": 100}
+            for day in range(1, 11)
+        ]}
+        with patch("volume_scan.get_json", return_value=history) as fetch:
+            result = scan_one_history(item)
+        fetch.assert_called_once_with(
+            "https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceDailyList/123/25",
+            attempts=3,
+        )
+        self.assertEqual(result["volume_ratio"], 3.0)
 
     def test_requires_minimum_history(self):
         average, ratio = calculate_volume_ratio(300, [100] * 9)
