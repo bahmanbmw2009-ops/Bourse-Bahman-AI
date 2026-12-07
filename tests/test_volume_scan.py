@@ -93,7 +93,7 @@ class VolumeScannerTests(unittest.TestCase):
 
     def test_fixed_income_fund_audit_matches_exact_marketwatch_inscode(self):
         payload = {"funds": [
-            {"mfName": "صندوق درآمد ثابت الف", "regNo": 123, "insCode": "1001"},
+            {"mfName": "صندوق درآمد ثابت الف", "regNo": 123, "fixIncome": 4, "fundType": 1, "insInvNo": 7001, "insCode": "1001"},
             {"fundName": "صندوق درآمد ثابت ب", "instrument": {"insCode": "2002"}},
             {"mfName": "بدون شناسه", "regNo": 456},
         ]}
@@ -105,8 +105,14 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(len(audit), 3)
         self.assertEqual(audit[0]["marketwatch_match"], "yes")
         self.assertEqual(audit[0]["matched_symbols"], "الف")
+        self.assertEqual(audit[0]["fix_income_type"], "4")
+        self.assertEqual(audit[0]["provider_fund_type"], "1")
+        self.assertEqual(audit[0]["investment_number"], "7001")
+        self.assertEqual(audit[0]["match_status"], "exact_insCode_match")
         self.assertEqual(audit[1]["marketwatch_match"], "no")
+        self.assertEqual(audit[1]["match_status"], "no_insCode_in_fund_record")
         self.assertEqual(audit[2]["ins_codes"], "")
+        self.assertEqual(audit[2]["match_status"], "no_insCode_in_fund_record")
 
     def test_fixed_income_fund_audit_rejects_unexpected_funds_schema(self):
         with self.assertRaisesRegex(ValueError, "funds must be a list"):
