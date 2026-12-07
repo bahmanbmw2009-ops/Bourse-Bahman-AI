@@ -700,6 +700,51 @@ def save_reports(results, generated_at):
         file.write(build_report(results, generated_at) + "\n")
 
 
+def validate_report_artifacts(results, generated_at, csv_path="volume_report.csv", text_path="volume_report.txt"):
+    """Fail closed if generated customer artifacts are incomplete or out of MVP scope."""
+    required_fields = {
+        "symbol", "asset_category", "current_volume", "average_volume_20d",
+        "volume_ratio", "attention_score", "generated_at_jalali",
+    }
+    with open(csv_path, newline="", encoding="utf-8-sig") as file:
+        reader = csv.DictReader(file)
+        fields = set(reader.fieldnames or [])
+        missing_fields = required_fields - fields
+        if missing_fields:
+            raise RuntimeError(
+                "Customer CSV is missing required fields: " + ", ".join(sorted(missing_fields))
+            )
+        rows = list(reader)
+
+    if len(rows) != len(results):
+        raise RuntimeError(
+            f"Customer CSV row count mismatch: expected {len(results)}, found {len(rows)}"
+        )
+    expected_date = jalali_datetime_text(generated_at)
+    allowed_categories = selected_asset_categories()
+    for row in rows:
+        if not row.get("symbol"):
+            raise RuntimeError("Customer CSV contains a row without a symbol")
+        if row.get("asset_category") not in allowed_categories:
+            raise RuntimeError(
+                f"Customer CSV contains out-of-scope category: {row.get('asset_category')}"
+            )
+        if row.get("generated_at_jalali") != expected_date:
+            raise RuntimeError("Customer CSV contains an invalid or inconsistent Jalali timestamp")
+
+    with open(text_path, encoding="utf-8") as file:
+        report_text = file.read()
+    if not report_text.strip():
+        raise RuntimeError("Customer TXT report is empty")
+    if len(report_text.rstrip("\\n")) > 4096:
+        raise RuntimeError("Customer TXT report exceeds Telegram's 4096-character message limit")
+    return {
+        "csv_rows": len(rows),
+        "report_characters": len(report_text.rstrip("\\n")),
+        "categories": sorted({row["asset_category"] for row in rows}),
+    }
+
+
 def telegram_delivery_enabled():
     """Return whether this run is explicitly allowed to post to Telegram."""
     return os.environ.get("SEND_TELEGRAM", "false").strip().lower() in {"1", "true", "yes"}
@@ -709,6 +754,8 @@ def main():
     generated_at = datetime.now(TEHRAN)
     results, failed, checked = scan_market()
     save_reports(results, generated_at)
+    artifact_check = validate_report_artifacts(results, generated_at)
+    print(f"Customer artifact validation passed: {artifact_check}")
     print(f"Checked: {checked}; ranked: {len(results)}; failed history requests: {failed}")
     coverage = data_field_coverage(results)
     print(
