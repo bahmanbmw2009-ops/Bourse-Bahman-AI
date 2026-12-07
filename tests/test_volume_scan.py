@@ -168,6 +168,15 @@ class VolumeScannerTests(unittest.TestCase):
         })
         self.assertEqual(len({item["code"] for item in selected}), 200)
 
+    def test_candidate_selection_prefers_traded_value_then_falls_back_to_volume(self):
+        candidates = [
+            {"asset_category": "common_stock", "code": "A", "volume": 900000, "trade_value": 9000},
+            {"asset_category": "common_stock", "code": "B", "volume": 300000, "trade_value": 50000},
+            {"asset_category": "common_stock", "code": "C", "volume": 700000},
+        ]
+        selected = select_candidates_by_category(candidates, {"common_stock"}, 3)
+        self.assertEqual([item["code"] for item in selected], ["B", "A", "C"])
+
     def test_single_category_keeps_full_scan_capacity(self):
         candidates = [
             {"asset_category": "common_stock", "code": str(i), "volume": 1000 - i}
