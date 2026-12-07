@@ -13,7 +13,7 @@ from volume_scan import (
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports, telegram_delivery_enabled,
     select_candidates_by_category, build_fixed_income_fund_audit, selected_asset_categories,
-    scan_summary_text,
+    scan_summary_text, validate_report_artifacts,
 )
 
 
@@ -461,6 +461,41 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(rows[0]["asset_category_label"], "سهام عادی")
         self.assertEqual(rows[0]["generated_at_jalali"], "۱۴۰۵/۰۹/۱۵ - ۱۶:۱۵")
         self.assertEqual(rows[0]["data_quality_flags"], "")
+
+    def test_customer_artifact_validation_accepts_valid_mvp_outputs(self):
+        generated_at = datetime(2026, 12, 7, 16, 15, tzinfo=ZoneInfo("Asia/Tehran"))
+        results = [{
+            "symbol": "نماد الف", "asset_category": "common_stock",
+            "current_volume": 1000, "average_volume_20d": 500,
+            "volume_ratio": 2.0, "attention_score": 70,
+        }]
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.getcwd()
+            try:
+                os.chdir(directory)
+                save_reports(results, generated_at)
+                checked = validate_report_artifacts(results, generated_at)
+            finally:
+                os.chdir(previous)
+        self.assertEqual(checked["csv_rows"], 1)
+        self.assertIn("common_stock", checked["categories"])
+
+    def test_customer_artifact_validation_rejects_csv_row_count_mismatch(self):
+        generated_at = datetime(2026, 12, 7, 16, 15, tzinfo=ZoneInfo("Asia/Tehran"))
+        results = [{"symbol": "نماد الف", "asset_category": "common_stock"}]
+        with tempfile.TemporaryDirectory() as directory:
+            csv_path = os.path.join(directory, "report.csv")
+            text_path = os.path.join(directory, "report.txt")
+            with open(csv_path, "w", newline="", encoding="utf-8-sig") as file:
+                writer = csv.DictWriter(file, fieldnames=[
+                    "symbol", "asset_category", "current_volume", "average_volume_20d",
+                    "volume_ratio", "attention_score", "generated_at_jalali",
+                ])
+                writer.writeheader()
+            with open(text_path, "w", encoding="utf-8") as file:
+                file.write("گزارش آزمایشی")
+            with self.assertRaisesRegex(RuntimeError, "row count mismatch"):
+                validate_report_artifacts(results, generated_at, csv_path, text_path)
 
     def test_save_reports_exports_data_quality_flags_as_readable_text(self):
         sample = {
