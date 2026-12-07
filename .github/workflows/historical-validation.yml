@@ -35,6 +35,7 @@ jobs:
           path: |
             historical_validation_summary.csv
             historical_validation_signals.csv
+            historical_validation_failures.csv
             historical_validation_report.txt
           if-no-files-found: ignore
           retention-days: 30
