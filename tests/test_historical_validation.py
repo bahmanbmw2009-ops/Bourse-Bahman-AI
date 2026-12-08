@@ -4,6 +4,7 @@ import os
 import tempfile
 
 from historical_validation import (
+    build_historical_candidates,
     build_historical_signals,
     summarize_historical_signals,
 )
@@ -69,6 +70,18 @@ class HistoricalValidationTests(unittest.TestCase):
         signals = build_historical_signals(history)
         first_signal_date = make_rows([100] * 10 + [200] + [100] * 5, [1000] * 16)[10]["dEven"]
         self.assertEqual(sum(item["date"] == first_signal_date for item in signals), 3)
+
+    def test_all_candidate_builder_retains_full_daily_universe(self):
+        history = {}
+        for index in range(5):
+            volumes = [100] * 10 + [200 + index * 100] + [100] * 5
+            closes = [1000] * 16
+            history[f"S{index}"] = make_rows(volumes, closes)
+        candidates = build_historical_candidates(history)
+        signals = build_historical_signals(history)
+        first_date = make_rows([100] * 10 + [200] + [100] * 5, [1000] * 16)[10]["dEven"]
+        self.assertEqual(sum(item["date"] == first_date for item in candidates), 5)
+        self.assertEqual(sum(item["date"] == first_date for item in signals), 3)
 
     def test_empty_forward_data_returns_zero_sample_summary(self):
         summary = summarize_historical_signals([])
