@@ -51,8 +51,8 @@ def _percentile(value, values):
     return 100.0 * (lower + (equal - 1) / 2) / (len(ordered) - 1)
 
 
-def build_historical_signals(history_by_symbol):
-    """Build daily cross-sectional rankings without using future observations."""
+def build_historical_candidates(history_by_symbol):
+    """Return every eligible daily candidate, ranked cross-sectionally."""
     prepared = {}
     for symbol, raw_rows in history_by_symbol.items():
         rows = sorted(
@@ -107,8 +107,22 @@ def build_historical_signals(history_by_symbol):
             candidates,
             key=lambda item: (item["attention_score"], item["volume_ratio"]),
             reverse=True,
-        )[:TOP_N])
-    return sorted(signals, key=lambda item: (item["date"], item["symbol"]))
+        ))
+    return sorted(signals, key=lambda item: (item["date"], -item["attention_score"], item["symbol"]))
+
+
+def build_historical_signals(history_by_symbol):
+    """Return the top three ranked candidates for each session."""
+    candidates = build_historical_candidates(history_by_symbol)
+    selected = []
+    daily_counts = {}
+    for item in candidates:
+        date = item["date"]
+        count = daily_counts.get(date, 0)
+        if count < TOP_N:
+            selected.append(item)
+            daily_counts[date] = count + 1
+    return sorted(selected, key=lambda item: (item["date"], item["symbol"]))
 
 
 def summarize_historical_signals(signals):
