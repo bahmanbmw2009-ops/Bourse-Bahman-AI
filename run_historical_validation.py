@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from historical_validation import build_historical_signals, summarize_historical_signals
+from historical_validation import (build_historical_candidates, build_historical_signals, summarize_historical_signals)
 from volume_scan import (
     BASE, HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS, TEHRAN,
     classify_instrument, get_json, get_market_watch_rows, load_asset_classification,
@@ -76,18 +76,20 @@ def fetch_validation_histories(candidates):
     return histories, failures
 
 
-def save_validation_outputs(signals, summary, failures, history_count=None, candidate_count=None):
+def save_validation_outputs(signals, summary, failures, history_count=None, candidate_count=None, baseline_summary=None):
     """Save machine-readable details and a concise Persian customer-safe report."""
     with open(OUTPUT_SUMMARY, "w", newline="", encoding="utf-8-sig") as file:
         fields = [
-            "horizon_sessions", "samples", "average_return_pct",
+            "cohort", "horizon_sessions", "samples", "average_return_pct",
             "median_return_pct", "positive_rate_pct", "best_return_pct",
             "worst_return_pct",
         ]
         writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
         for horizon, metrics in sorted(summary.items()):
-            writer.writerow({"horizon_sessions": horizon, **metrics})
+            writer.writerow({"cohort": "top_3", "horizon_sessions": horizon, **metrics})
+            if baseline_summary is not None:
+                writer.writerow({"cohort": "all_eligible_candidates", "horizon_sessions": horizon, **baseline_summary[horizon]})
 
     with open(OUTPUT_SIGNALS, "w", newline="", encoding="utf-8-sig") as file:
         fields = [
@@ -125,7 +127,7 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
         f"تعداد سیگنال‌های منتخب: {to_persian_digits(len(signals))}",
         f"تعداد نمادهای دارای خطا/داده ناکافی: {to_persian_digits(len(failures))}",
         "",
-        "نتیجه بازده قیمت پایانی پس از انتخاب سه نماد برتر هر روز:",
+        "نتیجه بازده قیمت پایانی سه نماد برتر هر روز:",
     ]
     for horizon, metrics in sorted(summary.items()):
         avg = metrics["average_return_pct"]
@@ -138,6 +140,20 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
             f"میانه {persian_number(median_value, 3, signed=True) if median_value is not None else '—'}٪ | "
             f"نرخ بازده مثبت {persian_number(win, 1) if win is not None else '—'}٪"
         )
+    if baseline_summary is not None:
+        lines.extend([
+            "",
+            "مبنای مقایسه: همه نامزدهای واجد شرایط در همان مجموعه تاریخیِ بررسی‌شده (حداکثر ۲۰۰ نماد فعلی)، نه کل بازار.",
+            "بازده میانگین مجموعه کامل نامزدها:",
+        ])
+        for horizon, metrics in sorted(baseline_summary.items()):
+            avg = metrics["average_return_pct"]
+            win = metrics["positive_rate_pct"]
+            lines.append(
+                f"{to_persian_digits(horizon)} روز: نمونه {to_persian_digits(metrics['samples'])} | "
+                f"میانگین {persian_number(avg, 3, signed=True) if avg is not None else '—'}٪ | "
+                f"بازده مثبت {persian_number(win, 1) if win is not None else '—'}٪"
+            )
     lines.extend([
         "",
         "محدودیت مهم: جهان نمادها از فهرست فعلی بازار ساخته شده است؛ بنابراین سوگیری بقا دارد.",
@@ -157,9 +173,11 @@ def main():
         f"{VALIDATION_HISTORY_ROWS} daily rows requested per symbol"
     )
     histories, failures = fetch_validation_histories(candidates)
+    all_candidates = build_historical_candidates(histories)
     signals = build_historical_signals(histories)
     summary = summarize_historical_signals(signals)
-    save_validation_outputs(signals, summary, failures, len(histories), len(candidates))
+    baseline_summary = summarize_historical_signals(all_candidates)
+    save_validation_outputs(signals, summary, failures, len(histories), len(candidates), baseline_summary)
     print(
         f"Validation complete: {len(histories)} histories; {len(signals)} top-ranked signals; "
         f"{len(failures)} failures"
