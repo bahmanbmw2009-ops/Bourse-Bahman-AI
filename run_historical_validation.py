@@ -173,6 +173,7 @@ def main():
         f"{VALIDATION_HISTORY_ROWS} daily rows requested per symbol"
     )
     histories, failures = fetch_validation_histories(candidates)
+    # Compare the selected top three against the full eligible cross-section.
     all_candidates = build_historical_candidates(histories)
     signals = build_historical_signals(histories)
     summary = summarize_historical_signals(signals)
