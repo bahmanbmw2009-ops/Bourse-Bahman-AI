@@ -337,6 +337,20 @@ class VolumeScannerTests(unittest.TestCase):
             [],
         )
 
+    def test_unusual_price_change_is_flagged_for_manual_review(self):
+        flags = market_data_quality_flags({
+            "close_price": 17200,
+            "trade_value": 4848344467490,
+            "price_change_percent": 18.87,
+        })
+        self.assertIn("تغییر قیمت بیش از ۵٪؛ بررسی بازگشایی یا تعدیل", flags)
+        normal_flags = market_data_quality_flags({
+            "close_price": 1200,
+            "trade_value": 240000,
+            "price_change_percent": 2.9,
+        })
+        self.assertEqual(normal_flags, [])
+
     def test_persian_digits_and_numbers(self):
         self.assertEqual(to_persian_digits("2026/12/06"), "۲۰۲۶/۱۲/۰۶")
         self.assertEqual(persian_number(1234567), "۱٬۲۳۴٬۵۶۷")
