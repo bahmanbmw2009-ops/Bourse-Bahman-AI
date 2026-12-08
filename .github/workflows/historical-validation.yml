@@ -2,13 +2,23 @@ name: Historical BourseAI Validation
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'historical_validation.py'
+      - 'run_historical_validation.py'
+      - 'volume_scan.py'
+      - 'asset_classification.json'
+      - 'tests/test_historical_validation.py'
+      - '.github/workflows/historical-validation.yml'
 
 permissions:
   contents: read
 
 concurrency:
   group: bourse-ai-historical-validation
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   historical-validation:
@@ -26,6 +36,9 @@ jobs:
           python -m compileall -q .
           python -m unittest discover -s tests -v
       - name: Run historical validation (no Telegram delivery)
+        env:
+          HISTORY_WORKERS: "12"
+          REQUEST_TIMEOUT_SECONDS: "8"
         run: python run_historical_validation.py
       - name: Upload historical validation outputs
         if: always() && hashFiles('historical_validation_*.csv', 'historical_validation_report.txt') != ''
