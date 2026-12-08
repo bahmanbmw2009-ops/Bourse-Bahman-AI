@@ -299,7 +299,7 @@ def apply_attention_score(results):
     )
     return results
 
-def build_report(results, generated_at):
+def build_report(results, generated_at, scan_metadata=None):
     lines = [
         "📊 گزارش حجم غیرعادی بورس",
         f"زمان تهیه: {jalali_datetime_text(generated_at)} (تهران)",
@@ -308,6 +308,16 @@ def build_report(results, generated_at):
     if not results:
         lines.append("نمادی با داده تاریخی کافی برای رتبه‌بندی پیدا نشد.")
         return "\n".join(lines)
+    if scan_metadata:
+        lines.append(
+            "پوشش اسکن بازار: "
+            f"از {persian_number(scan_metadata['eligible'])} نماد واجد شرایط، "
+            f"{persian_number(scan_metadata['selected'])} نماد برای بررسی تاریخچه انتخاب شد؛ "
+            f"ظرفیت این اجرا {persian_number(scan_metadata['cap'])} نماد بود."
+        )
+        if scan_metadata["selected"] < scan_metadata["eligible"]:
+            lines.append("⚠️ این رتبه‌بندی کل بازار نیست؛ بخشی از نمادهای واجد شرایط به‌دلیل محدودیت ظرفیت بررسی نشده‌اند.")
+        lines.append("")
     coverage = data_field_coverage(results)
     total = coverage["total"]
     lines.append(
@@ -665,7 +675,16 @@ def scan_market():
         print(f"History failure summary: 0/{len(candidates)} failed")
 
     apply_attention_score(results)
-    return results, failed, len(candidates)
+    scan_metadata = {
+        "received": len(rows),
+        "excluded": excluded_instrument_types,
+        "eligible": eligible_company_count,
+        "selected": len(candidates),
+        "ranked": len(results),
+        "failed": failed,
+        "cap": MAX_SYMBOLS,
+    }
+    return results, failed, len(candidates), scan_metadata
 
 
 def data_field_coverage(results):
@@ -687,7 +706,7 @@ def scan_summary_text(received_count, excluded_count, eligible_count, historical
     )
 
 
-def save_reports(results, generated_at):
+def save_reports(results, generated_at, scan_metadata=None):
     fields = [
         "symbol", "code", "asset_category", "asset_category_label", "current_volume", "average_volume_20d",
         "volume_ratio", "volume_increase_percent", "attention_score", "liquidity_percentile", "close_price",
@@ -706,7 +725,7 @@ def save_reports(results, generated_at):
             row["generated_at_jalali"] = jalali_datetime_text(generated_at)
             writer.writerow(row)
     with open("volume_report.txt", "w", encoding="utf-8") as file:
-        file.write(build_report(results, generated_at) + "\n")
+        file.write(build_report(results, generated_at, scan_metadata) + "\n")
 
 
 def validate_report_artifacts(results, generated_at, csv_path="volume_report.csv", text_path="volume_report.txt"):
@@ -765,8 +784,8 @@ def telegram_delivery_enabled():
 
 def main():
     generated_at = datetime.now(TEHRAN)
-    results, failed, checked = scan_market()
-    save_reports(results, generated_at)
+    results, failed, checked, scan_metadata = scan_market()
+    save_reports(results, generated_at, scan_metadata)
     artifact_check = validate_report_artifacts(results, generated_at)
     print(f"Customer artifact validation passed: {artifact_check}")
     print(f"Checked: {checked}; ranked: {len(results)}; failed history requests: {failed}")
@@ -779,7 +798,7 @@ def main():
     )
     print("CSV/TXT reports saved.")
     if telegram_delivery_enabled():
-        send_message(build_report(results, generated_at))
+        send_message(build_report(results, generated_at, scan_metadata))
         print("Telegram message sent.")
     else:
         print("Telegram delivery skipped (SEND_TELEGRAM is disabled).")
