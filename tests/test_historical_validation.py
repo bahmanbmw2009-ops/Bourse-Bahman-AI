@@ -46,6 +46,20 @@ class HistoricalValidationTests(unittest.TestCase):
         self.assertEqual(signal["future_closes"][1], 1010)
         self.assertEqual(summarize_historical_signals([signal])[1]["average_return_pct"], 1.0)
 
+    def test_missing_close_keeps_session_in_forward_horizon_sequence(self):
+        rows = make_rows([100] * 10 + [500, 100, 100, 100, 100, 100],
+                         [1000] * 10 + [1000, 1010, 1020, 1030, 1040, 1050])
+        rows[11].pop("pClosing")
+        signals = build_historical_signals({"نمادالف": rows})
+        signal = next(item for item in signals if item["date"] == rows[10]["dEven"])
+        self.assertIsNone(signal["future_closes"][1])
+        self.assertEqual(signal["future_closes"][3], 1030)
+        self.assertEqual(signal["future_closes"][5], 1050)
+        summary = summarize_historical_signals([signal])
+        self.assertEqual(summary[1]["samples"], 0)
+        self.assertEqual(summary[3]["average_return_pct"], 3.0)
+        self.assertEqual(summary[5]["average_return_pct"], 5.0)
+
     def test_only_top_three_symbols_per_day_are_selected(self):
         history = {}
         for index in range(5):
