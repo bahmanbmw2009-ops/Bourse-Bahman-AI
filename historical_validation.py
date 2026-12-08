@@ -56,7 +56,7 @@ def build_historical_signals(history_by_symbol):
     prepared = {}
     for symbol, raw_rows in history_by_symbol.items():
         rows = sorted(
-            (row for row in raw_rows if _date_key(row) and _close(row)),
+            (row for row in raw_rows if _date_key(row)),
             key=_date_key,
         )
         if len(rows) > MIN_HISTORY + max(HORIZONS):
@@ -65,6 +65,9 @@ def build_historical_signals(history_by_symbol):
     daily = {}
     for symbol, rows in prepared.items():
         for index in range(MIN_HISTORY, len(rows) - max(HORIZONS)):
+            current_close = _close(rows[index])
+            if current_close is None:
+                continue
             previous = [
                 _volume(row) for row in rows[max(0, index - HISTORY_WINDOW):index]
             ]
@@ -81,7 +84,7 @@ def build_historical_signals(history_by_symbol):
             daily.setdefault(_date_key(rows[index]), []).append({
                 "date": _date_key(rows[index]),
                 "symbol": symbol,
-                "close": _close(rows[index]),
+                "close": current_close,
                 "volume_ratio": ratio,
                 "trade_value": _traded_value(rows[index]),
                 "future_closes": {
