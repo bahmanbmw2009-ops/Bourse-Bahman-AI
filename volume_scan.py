@@ -262,6 +262,9 @@ def market_data_quality_flags(item):
         flags.append("قیمت پایانی ناموجود")
     if item.get("trade_value") is None:
         flags.append("ارزش معاملات ناموجود")
+    change = item.get("price_change_percent")
+    if change is not None and abs(number(change)) > 5:
+        flags.append("تغییر قیمت بیش از ۵٪؛ بررسی بازگشایی یا تعدیل")
     return flags
 
 
