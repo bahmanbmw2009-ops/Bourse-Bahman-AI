@@ -154,6 +154,24 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
                 f"میانگین {persian_number(avg, 3, signed=True) if avg is not None else '—'}٪ | "
                 f"بازده مثبت {persian_number(win, 1) if win is not None else '—'}٪"
             )
+    if baseline_summary is not None:
+        lines.extend(["", "مقایسه مستقیم سه نماد برتر با کل نامزدها:"])
+        for horizon, metrics in sorted(summary.items()):
+            baseline = baseline_summary.get(horizon, {})
+            top_average = metrics.get("average_return_pct")
+            baseline_average = baseline.get("average_return_pct")
+            if top_average is None or baseline_average is None:
+                continue
+            difference = round(top_average - baseline_average, 3)
+            difference_text = persian_number(abs(difference), 3)
+            if difference < 0:
+                comparison = f"میانگین سه نماد برتر {difference_text} واحد درصد کمتر بود؛ برتری رتبه‌بندی تأیید نشد."
+            elif difference > 0:
+                comparison = f"میانگین سه نماد برتر {difference_text} واحد درصد بیشتر بود؛ این نتیجه نیازمند آزمون مستقل است."
+            else:
+                comparison = "میانگین بازده سه نماد برتر با مجموعه کامل برابر بود."
+            lines.append(f"{to_persian_digits(horizon)} روز: {comparison}")
+        lines.append("این مقایسه توصیفی است و به‌تنهایی معناداری آماری یا قابلیت معامله را اثبات نمی‌کند.")
     lines.extend([
         "",
         "محدودیت مهم: جهان نمادها از فهرست فعلی بازار ساخته شده است؛ بنابراین سوگیری بقا دارد.",
