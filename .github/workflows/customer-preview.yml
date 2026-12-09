@@ -34,6 +34,49 @@ jobs:
         run: |
           python -m compileall -q .
           python -m unittest discover -s tests -v
+      - name: Probe market data endpoints (diagnostic only)
+        run: |
+          python - <<'PY'
+          import json
+          import urllib.request
+          from urllib.error import HTTPError, URLError
+
+          endpoints = {
+              "tsetmc_cdn_marketwatch": "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9&showTraded=true&withBestLimits=false&hEven=0&RefID=0",
+              "tse_webgw_cash": "https://webgw.tse.ir/InstrumentProvider/api/v1/MarketWatch/MarketWatchCash/fa",
+              "tsetmc_legacy_excel": "https://old.tsetmc.com/tsev2/excel/MarketWatchPlus.aspx?d=0",
+          }
+          for name, url in endpoints.items():
+              request = urllib.request.Request(
+                  url,
+                  headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json, text/plain, */*"},
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=8) as response:
+                      body = response.read(2_000_000)
+                      summary = {
+                          "status": response.status,
+                          "content_type": response.headers.get("Content-Type", ""),
+                          "bytes_read": len(body),
+                      }
+                      try:
+                          payload = json.loads(body.decode("utf-8-sig"))
+                          summary["json_root"] = type(payload).__name__
+                          if isinstance(payload, dict):
+                              summary["keys"] = list(payload)[:12]
+                              for key in ("marketwatch", "Items", "items"):
+                                  value = payload.get(key)
+                                  if isinstance(value, list):
+                                      summary["row_count"] = len(value)
+                                      break
+                          elif isinstance(payload, list):
+                              summary["row_count"] = len(payload)
+                      except (UnicodeDecodeError, json.JSONDecodeError):
+                          summary["json_root"] = "non-json"
+                      print(f"MARKET_DATA_PROBE {name}: {json.dumps(summary, ensure_ascii=False)}")
+              except (HTTPError, URLError, TimeoutError, OSError) as error:
+                  print(f"MARKET_DATA_PROBE {name}: ERROR {type(error).__name__}: {error}")
+          PY
       - name: Generate live ordinary-share report without Telegram delivery
         env:
           ASSET_CATEGORIES: common_stock
