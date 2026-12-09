@@ -46,6 +46,7 @@ jobs:
               "tse_webgw_cash": "https://webgw.tse.ir/InstrumentProvider/api/v1/MarketWatch/MarketWatchCash/fa",
               "tsetmc_legacy_excel": "https://old.tsetmc.com/tsev2/excel/MarketWatchPlus.aspx?d=0",
           }
+          diagnostics = []
           for name, url in endpoints.items():
               request = urllib.request.Request(
                   url,
@@ -73,11 +74,23 @@ jobs:
                               summary["row_count"] = len(payload)
                       except (UnicodeDecodeError, json.JSONDecodeError):
                           summary["json_root"] = "non-json"
-                      print(f"MARKET_DATA_PROBE {name}: {json.dumps(summary, ensure_ascii=False)}")
+                      diagnostics.append({"endpoint": name, **summary})
+                  print(f"MARKET_DATA_PROBE {name}: {json.dumps(summary, ensure_ascii=False)}")
               except (HTTPError, URLError, TimeoutError, OSError) as error:
+                  diagnostics.append({"endpoint": name, "error": f"{type(error).__name__}: {error}"})
                   print(f"MARKET_DATA_PROBE {name}: ERROR {type(error).__name__}: {error}")
+          with open("market_data_probe.json", "w", encoding="utf-8") as file:
+              json.dump(diagnostics, file, ensure_ascii=False, indent=2)
           PY
+      - name: Upload market data diagnostics
+        if: always() && hashFiles('market_data_probe.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: bourseai-market-data-diagnostics
+          path: market_data_probe.json
+          retention-days: 30
       - name: Generate live ordinary-share report without Telegram delivery
+        timeout-minutes: 12
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
