@@ -48,6 +48,18 @@ python -m unittest discover -s tests -v
 ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false python volume_scan.py
 ```
 
+On Windows Command Prompt, run the customer preview locally (no Telegram delivery):
+
+```bat
+set ASSET_CATEGORIES=common_stock
+set SEND_TELEGRAM=false
+set MAX_SYMBOLS=200
+python -m unittest discover -s tests -v
+python volume_scan.py
+```
+
+The local run uses the computer network rather than GitHub-hosted runner egress. It creates `volume_report.csv`, `volume_report.txt`, and `asset_universe_audit.csv` in the project folder. Do not set `SEND_TELEGRAM=true` for a customer preview.
+
 To intentionally send a local report to the configured Telegram destination, explicitly set `SEND_TELEGRAM=true` and provide the bot credentials.
 ```
 
@@ -73,4 +85,4 @@ The utility requests up to 90 daily observations for the 200 most liquid current
 
 ## Customer preview (live data, no Telegram message)
 
-To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, scans live TSETMC data with `ASSET_CATEGORIES=common_stock` and `SEND_TELEGRAM=false`, then uploads `volume_report.txt`, `volume_report.csv`, and the instrument-universe audit as a downloadable workflow artifact. This is the recommended pre-release review path. The scheduled production workflow explicitly enables Telegram delivery; the preview workflow does not require Telegram secrets.
+To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, probes market-data endpoint reachability, and only starts a live scan if at least one endpoint responds. When GitHub-hosted runners cannot reach the Iranian market-data endpoints, it safely skips the scan and uploads diagnostics. In that case, use the local Windows preview instructions above on a network that can access TSETMC. The scheduled production workflow explicitly enables Telegram delivery; the preview workflow does not require Telegram secrets.
