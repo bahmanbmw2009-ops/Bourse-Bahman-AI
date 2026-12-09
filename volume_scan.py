@@ -515,11 +515,14 @@ def save_fixed_income_fund_audit(audit):
     )
 
 def get_market_watch_rows(attempts=3):
-    """Fetch a non-empty MarketWatch payload, retrying empty responses as transient failures."""
+    """Fetch a non-empty MarketWatch payload with bounded retries for transient outages."""
+    request_attempts = int(os.environ.get("MARKETWATCH_REQUEST_ATTEMPTS", "3"))
+    if request_attempts < 1 or request_attempts > 5:
+        raise ValueError("MARKETWATCH_REQUEST_ATTEMPTS must be between 1 and 5")
     last_error = "empty or invalid MarketWatch response"
     for attempt in range(attempts):
         try:
-            data = get_json(MARKET_URL, attempts=2)
+            data = get_json(MARKET_URL, attempts=request_attempts)
             rows = data.get("marketwatch", []) if isinstance(data, dict) else []
             if isinstance(rows, list) and rows:
                 return rows
