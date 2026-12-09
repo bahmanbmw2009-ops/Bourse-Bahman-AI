@@ -142,6 +142,19 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(fetch.call_count, 2)
         sleep.assert_called_once_with(1)
 
+    def test_market_watch_uses_configurable_request_retries(self):
+        with patch.dict(os.environ, {"MARKETWATCH_REQUEST_ATTEMPTS": "4"}), patch(
+            "volume_scan.get_json", return_value={"marketwatch": [{"insCode": "123"}]}
+        ) as fetch:
+            self.assertEqual(get_market_watch_rows(), [{"insCode": "123"}])
+        fetch.assert_called_once()
+        self.assertEqual(fetch.call_args.kwargs["attempts"], 4)
+
+    def test_market_watch_rejects_unbounded_request_retry_configuration(self):
+        with patch.dict(os.environ, {"MARKETWATCH_REQUEST_ATTEMPTS": "6"}):
+            with self.assertRaisesRegex(ValueError, "between 1 and 5"):
+                get_market_watch_rows()
+
     def test_market_watch_fails_after_repeated_empty_responses(self):
         with patch("volume_scan.get_json", return_value={"marketwatch": []}) as fetch, patch(
             "volume_scan.time.sleep"
