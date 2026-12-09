@@ -40,8 +40,9 @@ jobs:
           SEND_TELEGRAM: "false"
           MAX_SYMBOLS: "200"
           HISTORY_WORKERS: "12"
-          REQUEST_TIMEOUT_SECONDS: "8"
-          HISTORY_REQUEST_ATTEMPTS: "2"
+          REQUEST_TIMEOUT_SECONDS: "20"
+          HISTORY_REQUEST_ATTEMPTS: "3"
+          MARKETWATCH_REQUEST_ATTEMPTS: "3"
         run: python volume_scan.py
       - name: Upload customer preview
         if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '' || hashFiles('asset_universe_audit.csv') != '')
