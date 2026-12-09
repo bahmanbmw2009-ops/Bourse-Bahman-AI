@@ -43,7 +43,3 @@ def send_message(message):
     if not result.get("ok"):
         raise RuntimeError(f"Telegram API rejected the message: {result}")
     return result
-
-
-if __name__ == "__main__":
-    send_message("🚀 اتصال اولیه ربات Bourse Bahman AI با موفقیت انجام شد.")
