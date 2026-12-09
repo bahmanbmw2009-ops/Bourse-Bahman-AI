@@ -38,7 +38,8 @@ jobs:
       - name: Run historical validation (no Telegram delivery)
         env:
           HISTORY_WORKERS: "12"
-          REQUEST_TIMEOUT_SECONDS: "8"
+          REQUEST_TIMEOUT_SECONDS: "20"
+          MARKETWATCH_REQUEST_ATTEMPTS: "3"
         run: python run_historical_validation.py
       - name: Upload historical validation outputs
         if: always() && hashFiles('historical_validation_*.csv', 'historical_validation_report.txt') != ''
