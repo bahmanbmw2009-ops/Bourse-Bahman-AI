@@ -48,17 +48,7 @@ python -m unittest discover -s tests -v
 ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false python volume_scan.py
 ```
 
-On Windows Command Prompt, run the customer preview locally (no Telegram delivery):
-
-```bat
-set ASSET_CATEGORIES=common_stock
-set SEND_TELEGRAM=false
-set MAX_SYMBOLS=200
-python -m unittest discover -s tests -v
-python volume_scan.py
-```
-
-The local run uses the computer network rather than GitHub-hosted runner egress. It creates `volume_report.csv`, `volume_report.txt`, and `asset_universe_audit.csv` in the project folder. Do not set `SEND_TELEGRAM=true` for a customer preview.
+On Windows, download the repository and double-click `run_customer_preview.bat`. It runs the unit tests, then creates the live ordinary-share report locally with Telegram delivery explicitly disabled. It creates `volume_report.csv`, `volume_report.txt`, and `asset_universe_audit.csv` in the project folder. The local run uses the computer network rather than GitHub-hosted runner egress. Do not enable Telegram delivery for a customer preview.
 
 To intentionally send a local report to the configured Telegram destination, explicitly set `SEND_TELEGRAM=true` and provide the bot credentials.
 ```
