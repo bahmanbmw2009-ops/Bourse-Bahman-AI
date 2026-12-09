@@ -34,10 +34,7 @@ Unknown and unmapped instruments are excluded rather than guessed. The scanner d
 
 ## GitHub Actions
 
-1. Add repository secret `BOT_TOKEN` under **Settings → Secrets and variables → Actions**.
-2. Add `TELEGRAM_CHAT_ID` only if the destination differs from `@Bourse_BahmanAI`. The bot must be allowed to post in the channel.
-3. The manual workflow and scheduled workflow both default to ordinary shares only.
-4. The scheduled workflow runs Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). GitHub may delay scheduled workflows during busy periods.
+The scheduled workflow runs the ordinary-share scan and stores report artifacts only. Telegram delivery is disabled in all automated workflows; no bot credentials are needed. The schedule is Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). GitHub may delay scheduled workflows during busy periods.
 
 ## Local run
 
@@ -50,7 +47,7 @@ ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false python volume_scan.py
 
 On Windows, download the repository and double-click `run_customer_preview.bat`. It runs the unit tests, then creates the live ordinary-share report locally with Telegram delivery explicitly disabled. It creates `volume_report.csv`, `volume_report.txt`, and `asset_universe_audit.csv` in the project folder. The local run uses the computer network rather than GitHub-hosted runner egress. Do not enable Telegram delivery for a customer preview.
 
-To intentionally send a local report to the configured Telegram destination, explicitly set `SEND_TELEGRAM=true` and provide the bot credentials.
+Automated and customer-preview runs must keep `SEND_TELEGRAM=false`. Telegram delivery is outside the current MVP release process.
 ```
 
 Never commit bot tokens or hardcode them in source files.
