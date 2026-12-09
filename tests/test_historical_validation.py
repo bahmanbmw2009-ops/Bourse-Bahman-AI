@@ -116,6 +116,35 @@ class HistoricalRunnerTests(unittest.TestCase):
         self.assertIn("۸", report)
         self.assertIn("۱۰", report)
 
+    def test_report_explicitly_flags_underperformance_vs_baseline(self):
+        from run_historical_validation import save_validation_outputs
+
+        metrics = {
+            "samples": 3, "average_return_pct": 0.4,
+            "median_return_pct": 0.3, "positive_rate_pct": 50.0,
+            "best_return_pct": 1.0, "worst_return_pct": -0.5,
+        }
+        baseline = {
+            "samples": 100, "average_return_pct": 0.8,
+            "median_return_pct": 0.7, "positive_rate_pct": 60.0,
+            "best_return_pct": 2.0, "worst_return_pct": -2.0,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.getcwd()
+            try:
+                os.chdir(directory)
+                save_validation_outputs(
+                    [], {1: metrics}, [], history_count=2,
+                    candidate_count=2, baseline_summary={1: baseline},
+                )
+                with open("historical_validation_report.txt", encoding="utf-8") as file:
+                    report = file.read()
+            finally:
+                os.chdir(previous)
+
+        self.assertIn("برتری رتبه‌بندی تأیید نشد", report)
+        self.assertIn("معناداری آماری", report)
+
     def test_validation_universe_includes_only_ordinary_shares(self):
         from run_historical_validation import select_validation_universe
 
