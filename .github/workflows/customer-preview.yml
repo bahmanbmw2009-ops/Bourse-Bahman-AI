@@ -35,6 +35,7 @@ jobs:
           python -m compileall -q .
           python -m unittest discover -s tests -v
       - name: Probe market data endpoints (diagnostic only)
+        id: market_probe
         run: |
           python - <<'PY'
           import json
@@ -47,6 +48,7 @@ jobs:
               "tsetmc_legacy_excel": "https://old.tsetmc.com/tsev2/excel/MarketWatchPlus.aspx?d=0",
           }
           diagnostics = []
+          any_reachable = False
           for name, url in endpoints.items():
               request = urllib.request.Request(
                   url,
@@ -54,6 +56,7 @@ jobs:
               )
               try:
                   with urllib.request.urlopen(request, timeout=8) as response:
+                      any_reachable = True
                       body = response.read(2_000_000)
                       summary = {
                           "status": response.status,
@@ -81,6 +84,8 @@ jobs:
                   print(f"MARKET_DATA_PROBE {name}: ERROR {type(error).__name__}: {error}")
           with open("market_data_probe.json", "w", encoding="utf-8") as file:
               json.dump(diagnostics, file, ensure_ascii=False, indent=2)
+          with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("any_reachable=" + str(any_reachable).lower() + "\n")
           PY
       - name: Upload market data diagnostics
         if: always() && hashFiles('market_data_probe.json') != ''
@@ -89,7 +94,11 @@ jobs:
           name: bourseai-market-data-diagnostics
           path: market_data_probe.json
           retention-days: 30
+      - name: Skip live scan when no market-data endpoint is reachable
+        if: steps.market_probe.outputs.any_reachable != 'true'
+        run: echo "Live scan skipped safely; use the documented local Windows preview on a network with access to TSETMC."
       - name: Generate live ordinary-share report without Telegram delivery
+        if: steps.market_probe.outputs.any_reachable == 'true'
         timeout-minutes: 12
         env:
           ASSET_CATEGORIES: common_stock
