@@ -1,4 +1,4 @@
-name: Daily Bourse Bahman AI Volume Report
+name: Daily BourseAI Report (No Telegram)
 
 on:
   workflow_dispatch:
@@ -32,12 +32,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run tests, scan market and send Telegram report
+      - name: Run tests and scan ordinary shares without Telegram delivery
         env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          ASSET_CATEGORIES: ${{ inputs.asset_categories || 'common_stock' }}
-          SEND_TELEGRAM: "true"
+          ASSET_CATEGORIES: common_stock
+          SEND_TELEGRAM: "false"
         run: |
           python -m unittest discover -s tests -v
           python volume_scan.py
@@ -45,7 +43,7 @@ jobs:
         if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '' || hashFiles('asset_universe_audit.csv') != '' || hashFiles('fixed_income_fund_audit.csv') != '')
         uses: actions/upload-artifact@v4
         with:
-          name: bourse-volume-report
+          name: bourseai-daily-preview
           path: |
             volume_report.csv
             volume_report.txt
