@@ -234,5 +234,28 @@ class HistoricalRunnerTests(unittest.TestCase):
         self.assertEqual({item["code"] for item in selected}, {"3", "4"})
 
 
+    def test_experiment_period_split_is_chronological_and_non_overlapping(self):
+        from historical_validation import summarize_experiments_by_period
+
+        candidates = [{"date": date} for date in ("20260101", "20260102", "20260103", "20260104")]
+        signals = [
+            {"date": date, "close": 100, "future_closes": {1: 101, 3: 102, 5: 103}}
+            for date in ("20260101", "20260102", "20260103", "20260104")
+        ]
+        result = summarize_experiments_by_period(
+            {"fixed_model": signals}, candidates
+        )
+        periods = result["fixed_model"]
+        self.assertEqual(periods["split_date"], "20260103")
+        self.assertEqual(periods["earlier_period"][1]["samples"], 2)
+        self.assertEqual(periods["later_period"][1]["samples"], 2)
+        self.assertAlmostEqual(
+            periods["earlier_period"][1]["average_return_pct"], 1.0
+        )
+        self.assertAlmostEqual(
+            periods["later_period"][1]["average_return_pct"], 1.0
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
