@@ -12,6 +12,16 @@ on:
       - 'asset_classification.json'
       - 'tests/test_historical_validation.py'
       - '.github/workflows/historical-validation.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'historical_validation.py'
+      - 'run_historical_validation.py'
+      - 'volume_scan.py'
+      - 'asset_classification.json'
+      - 'tests/test_historical_validation.py'
+      - '.github/workflows/historical-validation.yml'
 
 permissions:
   contents: read
