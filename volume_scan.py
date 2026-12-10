@@ -21,7 +21,7 @@ MARKET_URL = (
     "&paperTypes%5B8%5D=9&showTraded=true"
     "&withBestLimits=false&hEven=0&RefID=0"
 )
-MAX_SYMBOLS = int(os.environ.get("MAX_SYMBOLS", "200"))
+MAX_SYMBOLS = int(os.environ.get("MAX_SYMBOLS", "1000"))
 if MAX_SYMBOLS < 1:
     raise ValueError("MAX_SYMBOLS must be a positive integer")
 HISTORY_DAYS = 25
@@ -567,7 +567,7 @@ def get_market_watch_rows(attempts=3):
 def is_primary_share_symbol(symbol):
     """Exclude TSETMC secondary/variant tickers marked with a trailing 3."""
     normalized = "".join(str(symbol or "").split())
-    return not normalized.endswith(("3", "۳"))
+    return not normalized.endswith(("3", "۳", "٣"))
 
 
 def sort_candidates_by_liquidity(candidates):
