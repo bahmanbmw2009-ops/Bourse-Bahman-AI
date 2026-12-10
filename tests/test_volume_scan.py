@@ -78,10 +78,11 @@ class VolumeScannerTests(unittest.TestCase):
             selected = selected_asset_categories()
         self.assertEqual(selected, {"common_stock"})
 
-    def test_explicit_category_selection_remains_available_for_future_rollout(self):
-        with patch.dict("os.environ", {"ASSET_CATEGORIES": "gold_fund"}):
-            selected = selected_asset_categories()
-        self.assertEqual(selected, {"gold_fund"})
+    def test_mvp_scope_cannot_be_overridden_by_environment(self):
+        for override in ("gold_fund", "rights", "investment_fund", "rights,gold_fund", "all"):
+            with self.subTest(override=override):
+                with patch.dict("os.environ", {"ASSET_CATEGORIES": override}):
+                    self.assertEqual(selected_asset_categories(), {"common_stock"})
 
     def test_classification_audit_groups_codes_and_sample_symbols(self):
         rows = [
