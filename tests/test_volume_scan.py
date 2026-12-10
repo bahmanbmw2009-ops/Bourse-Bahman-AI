@@ -495,8 +495,9 @@ class VolumeScannerTests(unittest.TestCase):
                 "trade_value": 240000,
             }],
             datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
-            {"eligible": 640, "selected": 60, "cap": 60, "excluded_non_primary": 12},
+            {"listed": 650, "eligible": 640, "no_trade": 10, "selected": 60, "cap": 60, "excluded_non_primary": 12},
         )
+        self.assertIn("در فهرست زنده بازار ۶۵۰ سهم عادی اصلی شناسایی شد؛ ۶۴۰ نماد حجم معامله مثبت داشت و ۱۰ نماد بدون معامله بود", report)
         self.assertIn("از ۶۴۰ نماد واجد شرایط، ۶۰ نماد برای بررسی تاریخچه انتخاب شد", report)
         self.assertIn("این رتبه‌بندی کل بازار نیست", report)
         self.assertIn("نمادهای فرعی با پسوند ۳ که از پایش کنار گذاشته شدند: ۱۲", report)
@@ -525,7 +526,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("Received 3811 instruments", summary)
         self.assertIn("excluded 1200 instruments outside selected categories", summary)
         self.assertIn("eligible instruments with volume 640", summary)
-        self.assertIn("historical checks 200 (cap 1000)", summary)
+        self.assertIn("historical checks 200 (cap 200)", summary)
         self.assertNotIn("shares", summary)
         self.assertNotIn("company", summary)
 
