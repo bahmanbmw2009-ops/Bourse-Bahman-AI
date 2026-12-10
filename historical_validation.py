@@ -226,14 +226,19 @@ def summarize_experiments_by_period(experiment_signals, reference_candidates):
         return {}
     split_index = max(1, len(dates) // 2)
     split_date = dates[split_index]
+    # Purge the final five signal sessions before the split so their
+    # five-session forward-return windows do not overlap the later period.
+    earlier_cutoff = dates[max(0, split_index - max(HORIZONS))]
     results = {}
     for cohort, signals in experiment_signals.items():
-        earlier = [item for item in signals if item["date"] < split_date]
+        earlier = [item for item in signals if item["date"] < earlier_cutoff]
         later = [item for item in signals if item["date"] >= split_date]
         results[cohort] = {
             "earlier_period": summarize_historical_signals(earlier),
             "later_period": summarize_historical_signals(later),
             "split_date": split_date,
+            "earlier_cutoff": earlier_cutoff,
+            "purged_sessions": min(max(HORIZONS), split_index),
         }
     return results
 
