@@ -12,6 +12,7 @@ from volume_scan import (
     BASE, HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS, TEHRAN,
     classify_instrument, get_json, get_market_watch_rows, load_asset_classification,
     market_volume, number, persian_number, sort_candidates_by_liquidity,
+    is_primary_share_symbol,
     to_persian_digits, jalali_datetime_text,
 )
 
@@ -29,6 +30,13 @@ def select_validation_universe(market_rows, mapping, limit=MAX_VALIDATION_SYMBOL
     for row in market_rows:
         if classify_instrument(row, mapping) != "common_stock":
             continue
+        symbol = (
+            row.get("lVal18AFC") or row.get("lva")
+            or row.get("lVal30") or row.get("lvc") or ""
+        )
+        # Apply the same market-wide primary-share rule as the live scanner.
+        if not is_primary_share_symbol(symbol):
+            continue
         code = row.get("insCode") or row.get("inscode")
         volume = market_volume(row)
         if not code or volume <= 0:
@@ -36,10 +44,7 @@ def select_validation_universe(market_rows, mapping, limit=MAX_VALIDATION_SYMBOL
         trade_value = number(row.get("qTotCap", row.get("qtc")))
         candidates.append({
             "code": str(code),
-            "symbol": (
-                row.get("lVal18AFC") or row.get("lva")
-                or row.get("lVal30") or row.get("lvc") or str(code)
-            ),
+            "symbol": symbol or str(code),
             "volume": volume,
             "trade_value": trade_value,
         })
