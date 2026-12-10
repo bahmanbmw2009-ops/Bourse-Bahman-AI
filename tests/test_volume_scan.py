@@ -509,7 +509,7 @@ class VolumeScannerTests(unittest.TestCase):
         )
         self.assertIn("۲۰۰ نماد برای بررسی تاریخچه انتخاب شد", report)
         self.assertIn("۱۸۸ نماد با داده کافی رتبه‌بندی شد", report)
-        self.assertIn("فاقد تاریخچه کافی یا دارای خطای دریافت: ۱۲", report)
+        self.assertIn("نمادهای رتبه‌بندی‌نشده به‌دلیل تاریخچه ناکافی یا خطای دریافت: ۱۲", report)
 
     def test_scan_summary_uses_asset_neutral_wording(self):
         summary = scan_summary_text(3811, 1200, 640, 200)
