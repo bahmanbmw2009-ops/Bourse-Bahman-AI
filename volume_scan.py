@@ -546,6 +546,12 @@ def get_market_watch_rows(attempts=3):
     )
 
 
+def is_primary_share_symbol(symbol):
+    """Exclude TSETMC secondary/variant tickers marked with a trailing 3."""
+    normalized = "".join(str(symbol or "").split())
+    return not normalized.endswith(("3", "۳"))
+
+
 def sort_candidates_by_liquidity(candidates):
     """Use traded value consistently; fall back to volume only when unavailable for all."""
     if any(number(item.get("trade_value")) > 0 for item in candidates):
@@ -597,6 +603,7 @@ def scan_market():
     config, category_mapping = load_asset_classification()
     category_labels = {key: value.get("label_fa", key) for key, value in config.get("categories", {}).items()}
     excluded_instrument_types = 0
+    excluded_non_primary_symbols = 0
     classification_counts = {}
     for row in rows:
         classification = (
@@ -609,6 +616,10 @@ def scan_market():
             excluded_instrument_types += 1
             continue
         code = row.get("insCode") or row.get("inscode")
+        symbol = row.get("lVal18AFC") or row.get("lva") or row.get("lVal30") or row.get("lvc") or str(code or "")
+        if not is_primary_share_symbol(symbol):
+            excluded_non_primary_symbols += 1
+            continue
         volume = market_volume(row)
         if code and volume > 0:
             close_price, price_change_percent, trade_value = market_price_and_value(row)
@@ -616,7 +627,7 @@ def scan_market():
                 "code": str(code),
                 "asset_category": asset_category,
                 "asset_category_label": category_labels.get(asset_category, asset_category),
-                "symbol": row.get("lVal18AFC") or row.get("lva") or row.get("lVal30") or row.get("lvc") or str(code),
+                "symbol": symbol,
                 "volume": volume,
                 "close_price": close_price,
                 "price_change_percent": price_change_percent,
@@ -639,6 +650,7 @@ def scan_market():
         for category in sorted(selected_categories)
     ))
     print(f"Selected asset categories: {', '.join(sorted(selected_categories))}")
+    print(f"Excluded non-primary tickers with trailing 3: {excluded_non_primary_symbols}")
     print(scan_summary_text(
         len(rows), excluded_instrument_types, eligible_company_count, len(candidates)
     ))
@@ -698,6 +710,7 @@ def scan_market():
     scan_metadata = {
         "received": len(rows),
         "excluded": excluded_instrument_types,
+        "excluded_non_primary": excluded_non_primary_symbols,
         "eligible": eligible_company_count,
         "selected": len(candidates),
         "ranked": len(results),
