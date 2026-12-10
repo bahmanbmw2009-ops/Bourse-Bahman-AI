@@ -13,7 +13,7 @@ from volume_scan import (
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports, telegram_delivery_enabled,
     select_candidates_by_category, build_fixed_income_fund_audit, selected_asset_categories,
-    scan_summary_text, validate_report_artifacts,
+    scan_summary_text, validate_report_artifacts, save_history_failure_audit,
 )
 
 
@@ -105,6 +105,18 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(result[0]["instrument_count"], "2")
         self.assertIn("نمادالف", result[0]["sample_symbols"])
         self.assertIn("صندوقالف", result[1]["sample_symbols"])
+
+    def test_history_failure_audit_persists_symbol_code_and_reason(self):
+        failures = [{
+            "symbol": "نماد آزمایشی", "code": "12345",
+            "failure_reason": "RuntimeError",
+        }]
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "history_failures.csv")
+            save_history_failure_audit(failures, path)
+            with open(path, encoding="utf-8-sig", newline="") as file:
+                rows = list(csv.DictReader(file))
+        self.assertEqual(rows, failures)
 
     def test_fixed_income_fund_audit_matches_exact_marketwatch_inscode(self):
         payload = {"funds": [
