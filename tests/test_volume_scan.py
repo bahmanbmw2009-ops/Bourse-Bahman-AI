@@ -472,10 +472,11 @@ class VolumeScannerTests(unittest.TestCase):
                 "trade_value": 240000,
             }],
             datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
-            {"eligible": 640, "selected": 60, "cap": 60},
+            {"eligible": 640, "selected": 60, "cap": 60, "excluded_non_primary": 12},
         )
         self.assertIn("از ۶۴۰ نماد واجد شرایط، ۶۰ نماد برای بررسی تاریخچه انتخاب شد", report)
         self.assertIn("این رتبه‌بندی کل بازار نیست", report)
+        self.assertIn("نمادهای فرعی با پسوند ۳ که از پایش کنار گذاشته شدند: ۱۲", report)
 
     def test_scan_summary_uses_asset_neutral_wording(self):
         summary = scan_summary_text(3811, 1200, 640, 200)
