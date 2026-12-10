@@ -7,7 +7,7 @@ Automated Iranian stock-market screening using public TSETMC market data and Tel
 - Reads the live TSETMC MarketWatch universe.
 - MVP scope: screens TSE and FaraBourse ordinary shares only, using the verified `flow:yVal` pairs in `asset_classification.json`.
 - Rights, gold funds, and investment funds remain mapped in the codebase for phased rollout, but are excluded from the customer MVP by default.
-- Screens up to 200 eligible ordinary shares per run, subject to available market data.
+- Live MVP scan capacity: up to 1,000 eligible ordinary shares per run (current-market universe may be smaller), subject to available market data and sufficient historical coverage.
 - The Telegram MVP report ranks up to three leading ordinary-share candidates.
 - Compares current-session volume with up to 20 completed previous sessions and requires at least 10 usable historical sessions.
 - Ranks unusual-volume candidates with a transparent 0–100 attention score: 70% normalized relative-volume expansion (capped at 10x) and 30% traded-value percentile within the successfully ranked scan. Missing traded value receives a neutral liquidity component rather than being treated as zero. The score is a screening aid, not a recommendation. Reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
@@ -56,7 +56,7 @@ Never commit bot tokens or hardcode them in source files.
 
 The scanner depends on the public TSETMC API and its response schema, which may change or be temporarily unavailable. Unit tests validate classification and calculation logic, but do not replace live-data validation.
 
-The historical screening universe is capped at 200 eligible instruments prioritized by traded value where available, with volume as a fallback only when traded value is unavailable for the whole candidate set. Lower-liquidity instruments may be missed even if their relative volume increase is high. The attention score is relative to the screened results and does not account for free float, market capitalization, order-book depth, price trend quality, or trading restrictions.
+The live MVP scan is configured for up to 1,000 eligible ordinary shares, prioritized by traded value where available, with volume as a fallback only when traded value is unavailable for the whole candidate set. The separate historical-validation utility currently evaluates a 200-symbol sample. Any symbol without enough usable history or a successful data fetch is reported as unranked rather than silently treated as covered. The attention score's liquidity percentile is relative only to successfully ranked symbols, not the entire market. Lower-liquidity instruments may still be missed if the eligible universe exceeds the configured capacity. The attention score is relative to the screened results and does not account for free float, market capitalization, order-book depth, price trend quality, or trading restrictions.
 
 
 ## Historical ranking validation
@@ -67,7 +67,7 @@ Run a separate historical evaluation (does not send Telegram messages):
 python run_historical_validation.py
 ```
 
-The utility requests up to 90 daily observations for the 200 most liquid currently listed ordinary shares, ranks the top three symbols per historical session using the same 70/30 volume/liquidity score, and reports subsequent 1-, 3-, and 5-session closing-price returns. It writes `historical_validation_summary.csv`, `historical_validation_signals.csv`, `historical_validation_failures.csv` (symbol-level fetch/coverage failures), and `historical_validation_report.txt` with candidate/history coverage counts. Results have current-universe survivorship bias and exclude transaction costs, price limits, suspensions, queues, and slippage; they must not be interpreted as executable strategy returns.
+The utility requests up to 90 daily observations for a sample of up to 200 currently listed ordinary shares prioritized by liquidity, ranks the top three symbols per historical session using the same 70/30 volume/liquidity score, and reports subsequent 1-, 3-, and 5-session closing-price returns. It writes `historical_validation_summary.csv`, `historical_validation_signals.csv`, `historical_validation_failures.csv` (symbol-level fetch/coverage failures), and `historical_validation_report.txt` with candidate/history coverage counts. Results have current-universe survivorship bias and exclude transaction costs, price limits, suspensions, queues, and slippage; they must not be interpreted as executable strategy returns.
 
 
 ## Customer preview (live data, no Telegram message)
