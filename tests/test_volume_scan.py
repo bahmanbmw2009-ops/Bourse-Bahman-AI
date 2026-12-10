@@ -111,7 +111,7 @@ class VolumeScannerTests(unittest.TestCase):
         for symbol in ("شاوان", "شتران", "فملی"):
             with self.subTest(symbol=symbol):
                 self.assertTrue(is_primary_share_symbol(symbol))
-        for symbol in ("شاوان3", "شتران3", "شاوان۳", "شتران 3"):
+        for symbol in ("شاوان3", "شتران3", "شاوان۳", "شتران 3", "نماد٣"):
             with self.subTest(symbol=symbol):
                 self.assertFalse(is_primary_share_symbol(symbol))
 
@@ -215,6 +215,15 @@ class VolumeScannerTests(unittest.TestCase):
             "investment_fund": 40,
         })
         self.assertEqual(len({item["code"] for item in selected}), 200)
+
+    def test_full_market_capacity_covers_all_eligible_shares(self):
+        candidates = [
+            {"asset_category": "common_stock", "code": str(i), "volume": 10000 - i}
+            for i in range(619)
+        ]
+        selected = select_candidates_by_category(candidates, {"common_stock"}, 1000)
+        self.assertEqual(len(selected), 619)
+        self.assertEqual({item["code"] for item in selected}, {str(i) for i in range(619)})
 
     def test_candidate_selection_prefers_traded_value_then_falls_back_to_volume(self):
         candidates = [
