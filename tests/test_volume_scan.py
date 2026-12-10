@@ -300,6 +300,20 @@ class VolumeScannerTests(unittest.TestCase):
         )
         self.assertEqual(result["volume_ratio"], 3.0)
 
+    def test_insufficient_history_is_explicitly_auditable(self):
+        item = {
+            "code": "123", "symbol": "نماد", "today": "14050916",
+            "volume": 300, "asset_category": "common_stock",
+            "asset_category_label": "سهام عادی",
+        }
+        history = {"closingPriceDaily": [
+            {"dEven": f"140509{day:02d}", "qTotTran5J": 100}
+            for day in range(1, 10)
+        ]}
+        with patch("volume_scan.get_json", return_value=history):
+            with self.assertRaisesRegex(ValueError, "Need at least"):
+                scan_one_history(item)
+
     def test_history_scan_uses_conservative_connection_settings(self):
         from volume_scan import HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS
         self.assertEqual(HISTORY_WORKERS, 5)
@@ -477,6 +491,25 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("از ۶۴۰ نماد واجد شرایط، ۶۰ نماد برای بررسی تاریخچه انتخاب شد", report)
         self.assertIn("این رتبه‌بندی کل بازار نیست", report)
         self.assertIn("نمادهای فرعی با پسوند ۳ که از پایش کنار گذاشته شدند: ۱۲", report)
+
+    def test_report_discloses_selected_vs_ranked_history_coverage(self):
+        report = build_report(
+            [{
+                "symbol": "نماد", "current_volume": 300,
+                "average_volume_20d": 100, "volume_ratio": 3.0,
+                "volume_increase_percent": 200.0, "attention_score": 50,
+                "close_price": 1200, "price_change_percent": 2.0,
+                "trade_value": 240000,
+            }],
+            datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
+            {
+                "eligible": 619, "selected": 200, "ranked": 188,
+                "failed": 12, "cap": 200,
+            },
+        )
+        self.assertIn("۲۰۰ نماد برای بررسی تاریخچه انتخاب شد", report)
+        self.assertIn("۱۸۸ نماد با داده کافی رتبه‌بندی شد", report)
+        self.assertIn("فاقد تاریخچه کافی یا دارای خطای دریافت: ۱۲", report)
 
     def test_scan_summary_uses_asset_neutral_wording(self):
         summary = scan_summary_text(3811, 1200, 640, 200)
