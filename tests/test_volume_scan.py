@@ -525,7 +525,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("Received 3811 instruments", summary)
         self.assertIn("excluded 1200 instruments outside selected categories", summary)
         self.assertIn("eligible instruments with volume 640", summary)
-        self.assertIn("historical checks 200 (cap 200)", summary)
+        self.assertIn("historical checks 200 (cap 1000)", summary)
         self.assertNotIn("shares", summary)
         self.assertNotIn("company", summary)
 
