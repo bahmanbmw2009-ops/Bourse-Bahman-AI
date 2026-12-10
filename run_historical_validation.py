@@ -15,7 +15,8 @@ from historical_validation import (
 from volume_scan import (
     BASE, HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS, TEHRAN,
     classify_instrument, get_json, get_market_watch_rows, load_asset_classification,
-    market_volume, number, persian_number, sort_candidates_by_liquidity,
+    HISTORY_REQUEST_ATTEMPTS, market_volume, number, persian_number,
+    sort_candidates_by_liquidity,
     to_persian_digits, jalali_datetime_text,
 )
 
@@ -53,7 +54,7 @@ def select_validation_universe(market_rows, mapping, limit=MAX_VALIDATION_SYMBOL
 def fetch_symbol_history(candidate, rows=VALIDATION_HISTORY_ROWS):
     """Fetch one symbol's daily closing-price history."""
     url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{candidate['code']}/{rows}"
-    payload = get_json(url, attempts=4)
+    payload = get_json(url, attempts=HISTORY_REQUEST_ATTEMPTS)
     history = payload.get("closingPriceDaily", []) if isinstance(payload, dict) else []
     if not isinstance(history, list):
         raise ValueError("Unexpected TSETMC closingPriceDaily schema")
