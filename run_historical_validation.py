@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from historical_validation import (
     build_historical_candidates, build_historical_signals,
     build_historical_experiments, summarize_historical_signals,
+    summarize_experiments_by_period,
 )
 from volume_scan import (
     BASE, HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS, TEHRAN,
@@ -81,7 +82,7 @@ def fetch_validation_histories(candidates):
 
 def save_validation_outputs(
     signals, summary, failures, history_count=None, candidate_count=None,
-    baseline_summary=None, experiment_summaries=None,
+    baseline_summary=None, experiment_summaries=None, temporal_summaries=None,
 ):
     """Save machine-readable details and a concise Persian customer-safe report."""
     with open(OUTPUT_SUMMARY, "w", newline="", encoding="utf-8-sig") as file:
@@ -203,6 +204,31 @@ def save_validation_outputs(
         lines.append(
             "این آزمایش‌ها اکتشافی‌اند؛ انتخاب بهترین وزن یا فیلتر روی همین نمونه می‌تواند بیش‌برازش ایجاد کند."
         )
+        if temporal_summaries:
+            lines.extend([
+                "",
+                "بررسی زمانی دو‌بخشی (تقسیم تاریخ‌ها به دو بازه متوالی؛ بدون تغییر وزن‌ها):",
+            ])
+            for cohort, periods in temporal_summaries.items():
+                lines.append(
+                    f"گروه {cohort} | مرز شروع بازه دوم: {periods['split_date']}"
+                )
+                for period_name, period_label in (
+                    ("earlier_period", "بازه اول"),
+                    ("later_period", "بازه دوم"),
+                ):
+                    for horizon, metrics in sorted(periods[period_name].items()):
+                        avg = metrics["average_return_pct"]
+                        win = metrics["positive_rate_pct"]
+                        lines.append(
+                            f"{period_label}، {to_persian_digits(horizon)} جلسه: "
+                            f"نمونه {to_persian_digits(metrics['samples'])} | "
+                            f"میانگین {persian_number(avg, 3, signed=True) if avg is not None else '—'}٪ | "
+                            f"بازده مثبت {persian_number(win, 1) if win is not None else '—'}٪"
+                        )
+            lines.append(
+                "این تفکیک فقط پایداری زمانی را توصیف می‌کند؛ جایگزین آزمون walk-forward کامل یا اصلاح سوگیری بقا نیست."
+            )
     lines.extend([
         "",
         "محدودیت مهم: جهان نمادها از فهرست فعلی بازار ساخته شده است؛ بنابراین سوگیری بقا دارد.",
@@ -232,9 +258,12 @@ def main():
         name: summarize_historical_signals(items)
         for name, items in experiment_signals.items()
     }
+    temporal_summaries = summarize_experiments_by_period(
+        experiment_signals, all_candidates
+    )
     save_validation_outputs(
         signals, summary, failures, len(histories), len(candidates),
-        baseline_summary, experiment_summaries,
+        baseline_summary, experiment_summaries, temporal_summaries,
     )
     print(
         f"Validation complete: {len(histories)} histories; {len(signals)} top-ranked signals; "
