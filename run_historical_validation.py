@@ -3,6 +3,7 @@
 This utility never sends Telegram messages. It writes CSV/TXT evidence files.
 """
 import csv
+import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -17,7 +18,7 @@ from volume_scan import (
 )
 
 VALIDATION_HISTORY_ROWS = 90
-MAX_VALIDATION_SYMBOLS = int(__import__('os').environ.get('MAX_VALIDATION_SYMBOLS', '50'))
+MAX_VALIDATION_SYMBOLS = int(os.environ.get('MAX_VALIDATION_SYMBOLS', '50'))
 OUTPUT_SUMMARY = "historical_validation_summary.csv"
 OUTPUT_SIGNALS = "historical_validation_signals.csv"
 OUTPUT_FAILURES = "historical_validation_failures.csv"
@@ -54,7 +55,7 @@ def select_validation_universe(market_rows, mapping, limit=MAX_VALIDATION_SYMBOL
 def fetch_symbol_history(candidate, rows=VALIDATION_HISTORY_ROWS):
     """Fetch one symbol's daily closing-price history."""
     url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{candidate['code']}/{rows}"
-    payload = get_json(url, attempts=int(__import__("os").environ.get("HISTORY_REQUEST_ATTEMPTS", "2")) )
+    payload = get_json(url, attempts=int(os.environ.get("HISTORY_REQUEST_ATTEMPTS", "2")))
     history = payload.get("closingPriceDaily", []) if isinstance(payload, dict) else []
     if not isinstance(history, list):
         raise ValueError("Unexpected TSETMC closingPriceDaily schema")
