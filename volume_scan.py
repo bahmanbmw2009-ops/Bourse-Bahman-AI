@@ -21,13 +21,13 @@ MARKET_URL = (
     "&paperTypes%5B8%5D=9&showTraded=true"
     "&withBestLimits=false&hEven=0&RefID=0"
 )
-MAX_SYMBOLS = int(os.environ.get("MAX_SYMBOLS", "1000"))
+MAX_SYMBOLS = int(os.environ.get("MAX_SYMBOLS", "200"))
 if MAX_SYMBOLS < 1:
     raise ValueError("MAX_SYMBOLS must be a positive integer")
 HISTORY_DAYS = 25
 AVERAGE_DAYS = 20
 MIN_HISTORY_DAYS = 10
-TOP_RESULTS_PER_CATEGORY = 3
+TOP_RESULTS_PER_CATEGORY = 10
 CATEGORY_SCAN_LIMITS = {
     "common_stock": 100,
     "rights": 20,
@@ -310,6 +310,11 @@ def build_report(results, generated_at, scan_metadata=None):
         lines.append("نمادی با داده تاریخی کافی برای رتبه‌بندی پیدا نشد.")
         return "\n".join(lines)
     if scan_metadata:
+        lines.append(
+            f"در فهرست زنده بازار {persian_number(scan_metadata.get('listed', scan_metadata['eligible']))} سهم عادی اصلی شناسایی شد؛ "
+            f"{persian_number(scan_metadata['eligible'])} نماد حجم معامله مثبت داشت و "
+            f"{persian_number(scan_metadata.get('no_trade', 0))} نماد بدون معامله بود."
+        )
         lines.append(
             "پوشش اسکن بازار: "
             f"از {persian_number(scan_metadata['eligible'])} نماد واجد شرایط، "
@@ -618,6 +623,8 @@ def scan_market():
 
     # Fund registry calls are intentionally skipped in the ordinary-share MVP.
     candidates = []
+    primary_share_listing_count = 0
+    no_trade_count = 0
     config, category_mapping = load_asset_classification()
     category_labels = {key: value.get("label_fa", key) for key, value in config.get("categories", {}).items()}
     excluded_instrument_types = 0
@@ -639,6 +646,8 @@ def scan_market():
             excluded_non_primary_symbols += 1
             continue
         volume = market_volume(row)
+        if code:
+            primary_share_listing_count += 1
         if code and volume > 0:
             close_price, price_change_percent, trade_value = market_price_and_value(row)
             candidates.append({
@@ -652,6 +661,8 @@ def scan_market():
                 "trade_value": trade_value,
                 "today": str(row.get("dEven") or "")
             })
+        elif code:
+            no_trade_count += 1
     eligible_company_count = len(candidates)
     candidates.sort(key=lambda item: item["volume"], reverse=True)
     category_candidate_counts = {
@@ -733,7 +744,9 @@ def scan_market():
         "received": len(rows),
         "excluded": excluded_instrument_types,
         "excluded_non_primary": excluded_non_primary_symbols,
+        "listed": primary_share_listing_count,
         "eligible": eligible_company_count,
+        "no_trade": no_trade_count,
         "selected": len(candidates),
         "ranked": len(results),
         "failed": failed,
