@@ -31,7 +31,7 @@ concurrency:
 jobs:
   customer-preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -110,11 +110,11 @@ jobs:
         run: echo "Live scan skipped safely; use the documented local Windows preview on a network with access to TSETMC."
       - name: Generate live ordinary-share report without Telegram delivery
         if: steps.market_probe.outputs.any_reachable == 'true'
-        timeout-minutes: 12
+        timeout-minutes: 30
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
-          MAX_SYMBOLS: "200"
+          MAX_SYMBOLS: "1000"
           HISTORY_WORKERS: "12"
           REQUEST_TIMEOUT_SECONDS: "20"
           HISTORY_REQUEST_ATTEMPTS: "3"
