@@ -20,7 +20,7 @@ from volume_scan import (
 )
 
 VALIDATION_HISTORY_ROWS = 90
-MAX_VALIDATION_SYMBOLS = 200
+MAX_VALIDATION_SYMBOLS = 1000
 OUTPUT_SUMMARY = "historical_validation_summary.csv"
 OUTPUT_SIGNALS = "historical_validation_signals.csv"
 OUTPUT_FAILURES = "historical_validation_failures.csv"
@@ -57,7 +57,9 @@ def fetch_symbol_history(candidate, rows=VALIDATION_HISTORY_ROWS):
     history = payload.get("closingPriceDaily", []) if isinstance(payload, dict) else []
     if not isinstance(history, list):
         raise ValueError("Unexpected TSETMC closingPriceDaily schema")
-    return candidate["symbol"], history
+    # TSETMC display names are not unique; keep insCode in the internal history key.
+    history_key = "{} [{}]".format(candidate["symbol"], candidate["code"])
+    return history_key, history
 
 
 def fetch_validation_histories(candidates):
