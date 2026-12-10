@@ -114,10 +114,10 @@ jobs:
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
-          MAX_SYMBOLS: "1000"
+          MAX_SYMBOLS: "200"
           HISTORY_WORKERS: "12"
-          REQUEST_TIMEOUT_SECONDS: "20"
-          HISTORY_REQUEST_ATTEMPTS: "3"
+          REQUEST_TIMEOUT_SECONDS: "15"
+          HISTORY_REQUEST_ATTEMPTS: "2"
           MARKETWATCH_REQUEST_ATTEMPTS: "3"
         run: python volume_scan.py
       - name: Upload customer preview
