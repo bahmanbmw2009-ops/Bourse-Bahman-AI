@@ -88,6 +88,63 @@ class HistoricalValidationTests(unittest.TestCase):
         self.assertEqual(summary[1]["samples"], 0)
         self.assertIsNone(summary[1]["average_return_pct"])
 
+    def test_price_momentum_features_use_only_signal_and_prior_closes(self):
+        from historical_validation import build_historical_candidates
+
+        closes = [1000 + index * 10 for index in range(16)]
+        rows = make_rows([100] * 10 + [500] + [100] * 5, closes)
+        candidates = build_historical_candidates({"نمادالف": rows})
+        signal = next(item for item in candidates if item["date"] == rows[10]["dEven"])
+        self.assertAlmostEqual(signal["return_5d_pct"], (1100 / 1050 - 1) * 100)
+        self.assertAlmostEqual(signal["return_10d_pct"], 10.0)
+        self.assertIsNone(signal["return_20d_pct"])
+        # Changing all future prices must not alter features known on signal day.
+        altered = [dict(row) for row in rows]
+        for row in altered[11:]:
+            row["pClosing"] = 1
+        changed = build_historical_candidates({"نمادالف": altered})
+        changed_signal = next(item for item in changed if item["date"] == rows[10]["dEven"])
+        self.assertEqual(signal["return_5d_pct"], changed_signal["return_5d_pct"])
+        self.assertEqual(signal["return_10d_pct"], changed_signal["return_10d_pct"])
+
+    def test_positive_trend_experiment_filters_nonpositive_5d_or_10d(self):
+        from historical_validation import select_top_signals
+
+        candidates = [
+            {"date": "1", "symbol": "الف", "attention_score": 90,
+             "return_5d_pct": 2, "return_10d_pct": 1},
+            {"date": "1", "symbol": "ب", "attention_score": 100,
+             "return_5d_pct": -1, "return_10d_pct": 2},
+            {"date": "1", "symbol": "ج", "attention_score": 80,
+             "return_5d_pct": 2, "return_10d_pct": 0},
+            {"date": "1", "symbol": "د", "attention_score": 70,
+             "return_5d_pct": 1, "return_10d_pct": 1},
+        ]
+        selected = select_top_signals(
+            candidates, "attention_score", positive_trend_only=True
+        )
+        self.assertEqual([item["symbol"] for item in selected], ["الف", "د"])
+
+    def test_experiment_builder_returns_three_comparable_cohorts(self):
+        from historical_validation import build_historical_experiments
+
+        history = {
+            "الف": make_rows([100] * 10 + [500] + [100] * 5,
+                             [1000 + index * 10 for index in range(16)]),
+            "ب": make_rows([100] * 10 + [400] + [100] * 5,
+                           [1000 + index * 5 for index in range(16)]),
+            "ج": make_rows([100] * 10 + [300] + [100] * 5,
+                           [1000 - index * 2 for index in range(16)]),
+            "د": make_rows([100] * 10 + [200] + [100] * 5,
+                           [1000 + index * 3 for index in range(16)]),
+        }
+        variants = build_historical_experiments(history)
+        self.assertEqual(
+            set(variants),
+            {"top_3_volume", "top_3_volume_trend", "top_3_positive_5d_10d"},
+        )
+        self.assertTrue(all(len(items) <= 3 for items in variants.values()))
+
 
 class HistoricalRunnerTests(unittest.TestCase):
     def test_validation_outputs_include_failure_audit_and_coverage_counts(self):
