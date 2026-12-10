@@ -155,6 +155,10 @@ class HistoricalRunnerTests(unittest.TestCase):
              "qTotTran5J": 9000, "qTotCap": 9000000},
             {"flow": 2, "yVal": 303, "insCode": "B", "lVal18AFC": "سهام ب",
              "qTotTran5J": 2000, "qTotCap": 1000000},
+            {"flow": 1, "yVal": 300, "insCode": "C", "lVal18AFC": "شاوان3",
+             "qTotTran5J": 9000, "qTotCap": 9000000},
+            {"flow": 2, "yVal": 303, "insCode": "D", "lVal18AFC": "شتران٣",
+             "qTotTran5J": 8000, "qTotCap": 8000000},
         ]
         from volume_scan import load_asset_classification
         _, mapping = load_asset_classification()
