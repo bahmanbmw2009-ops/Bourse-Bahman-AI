@@ -3,6 +3,7 @@ import csv
 import os
 import tempfile
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from historical_validation import (
     build_historical_candidates,
@@ -150,6 +151,26 @@ class HistoricalValidationTests(unittest.TestCase):
 
 
 class HistoricalRunnerTests(unittest.TestCase):
+    def test_same_display_name_keeps_distinct_instrument_codes(self):
+        from run_historical_validation import fetch_symbol_history
+
+        history_rows = [{"dEven": str(index), "pClosing": 100} for index in range(20)]
+        with patch("run_historical_validation.get_json", return_value={
+            "closingPriceDaily": history_rows
+        }):
+            first_key, first_history = fetch_symbol_history({
+                "symbol": "نماد تکراری", "code": "1001"
+            })
+            second_key, second_history = fetch_symbol_history({
+                "symbol": "نماد تکراری", "code": "2002"
+            })
+
+        self.assertNotEqual(first_key, second_key)
+        self.assertIn("1001", first_key)
+        self.assertIn("2002", second_key)
+        self.assertEqual(len(first_history), 20)
+        self.assertEqual(len(second_history), 20)
+
     def test_validation_outputs_include_failure_audit_and_coverage_counts(self):
         from run_historical_validation import save_validation_outputs
         from historical_validation import summarize_historical_signals
