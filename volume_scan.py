@@ -169,13 +169,11 @@ def classify_instrument(row, mapping=None):
 
 
 def selected_asset_categories():
-    """Default the customer MVP to ordinary shares; other verified groups are opt-in."""
-    raw = (__import__("os").environ.get("ASSET_CATEGORIES") or "").strip()
+    """Lock the customer MVP to verified ordinary shares; environment overrides are ignored."""
     config, _ = load_asset_classification()
-    categories = config.get("categories", {})
-    if raw.lower() in ("", "all"):
-        return {"common_stock"} if categories.get("common_stock", {}).get("codes") else set()
-    return {item.strip() for item in raw.split(",") if item.strip()}
+    if config.get("categories", {}).get("common_stock", {}).get("codes"):
+        return {"common_stock"}
+    return set()
 
 
 def is_eligible_company_stock(row):
