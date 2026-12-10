@@ -7,7 +7,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from historical_validation import (build_historical_candidates, build_historical_signals, summarize_historical_signals)
+from historical_validation import (
+    build_historical_candidates, build_historical_signals,
+    build_historical_experiments, summarize_historical_signals,
+)
 from volume_scan import (
     BASE, HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS, TEHRAN,
     classify_instrument, get_json, get_market_watch_rows, load_asset_classification,
@@ -76,7 +79,10 @@ def fetch_validation_histories(candidates):
     return histories, failures
 
 
-def save_validation_outputs(signals, summary, failures, history_count=None, candidate_count=None, baseline_summary=None):
+def save_validation_outputs(
+    signals, summary, failures, history_count=None, candidate_count=None,
+    baseline_summary=None, experiment_summaries=None,
+):
     """Save machine-readable details and a concise Persian customer-safe report."""
     with open(OUTPUT_SUMMARY, "w", newline="", encoding="utf-8-sig") as file:
         fields = [
@@ -87,9 +93,14 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
         writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
         for horizon, metrics in sorted(summary.items()):
-            writer.writerow({"cohort": "top_3", "horizon_sessions": horizon, **metrics})
+            writer.writerow({"cohort": "top_3_volume", "horizon_sessions": horizon, **metrics})
             if baseline_summary is not None:
                 writer.writerow({"cohort": "all_eligible_candidates", "horizon_sessions": horizon, **baseline_summary[horizon]})
+            for cohort, cohort_metrics in (experiment_summaries or {}).items():
+                writer.writerow({
+                    "cohort": cohort, "horizon_sessions": horizon,
+                    **cohort_metrics[horizon],
+                })
 
     with open(OUTPUT_SIGNALS, "w", newline="", encoding="utf-8-sig") as file:
         fields = [
@@ -172,6 +183,26 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
                 comparison = "میانگین بازده سه نماد برتر با مجموعه کامل برابر بود."
             lines.append(f"{to_persian_digits(horizon)} روز: {comparison}")
         lines.append("این مقایسه توصیفی است و به‌تنهایی معناداری آماری یا قابلیت معامله را اثبات نمی‌کند.")
+    if experiment_summaries:
+        lines.extend([
+            "",
+            "آزمایش‌های مقایسه‌ای روند قیمت (ویژگی‌ها فقط از داده‌های روز سیگنال محاسبه شده‌اند):",
+            "الف) ترکیب رتبه حجم نسبی، بازده ۵روزه و بازده ۱۰روزه با وزن‌های ۵۰/۳۰/۲۰.",
+            "ب) رتبه‌بندی حجم فعلی، فقط میان نمادهایی که بازده ۵ و ۱۰روزه مثبت دارند.",
+        ])
+        for cohort, cohort_metrics in experiment_summaries.items():
+            lines.append(f"نتیجه گروه {cohort}:")
+            for horizon, metrics in sorted(cohort_metrics.items()):
+                avg = metrics["average_return_pct"]
+                win = metrics["positive_rate_pct"]
+                lines.append(
+                    f"{to_persian_digits(horizon)} روز: نمونه {to_persian_digits(metrics['samples'])} | "
+                    f"میانگین {persian_number(avg, 3, signed=True) if avg is not None else '—'}٪ | "
+                    f"بازده مثبت {persian_number(win, 1) if win is not None else '—'}٪"
+                )
+        lines.append(
+            "این آزمایش‌ها اکتشافی‌اند؛ انتخاب بهترین وزن یا فیلتر روی همین نمونه می‌تواند بیش‌برازش ایجاد کند."
+        )
     lines.extend([
         "",
         "محدودیت مهم: جهان نمادها از فهرست فعلی بازار ساخته شده است؛ بنابراین سوگیری بقا دارد.",
@@ -196,7 +227,15 @@ def main():
     signals = build_historical_signals(histories)
     summary = summarize_historical_signals(signals)
     baseline_summary = summarize_historical_signals(all_candidates)
-    save_validation_outputs(signals, summary, failures, len(histories), len(candidates), baseline_summary)
+    experiment_signals = build_historical_experiments(histories)
+    experiment_summaries = {
+        name: summarize_historical_signals(items)
+        for name, items in experiment_signals.items()
+    }
+    save_validation_outputs(
+        signals, summary, failures, len(histories), len(candidates),
+        baseline_summary, experiment_summaries,
+    )
     print(
         f"Validation complete: {len(histories)} histories; {len(signals)} top-ranked signals; "
         f"{len(failures)} failures"
