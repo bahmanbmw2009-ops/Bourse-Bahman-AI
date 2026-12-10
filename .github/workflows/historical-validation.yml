@@ -29,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bourse-ai-historical-validation-${{ github.ref }}
+  group: bourse-ai-historical-validation-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
