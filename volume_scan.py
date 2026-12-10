@@ -314,8 +314,15 @@ def build_report(results, generated_at, scan_metadata=None):
             "پوشش اسکن بازار: "
             f"از {persian_number(scan_metadata['eligible'])} نماد واجد شرایط، "
             f"{persian_number(scan_metadata['selected'])} نماد برای بررسی تاریخچه انتخاب شد؛ "
+            f"{persian_number(scan_metadata.get('ranked', len(results)))} نماد با داده کافی رتبه‌بندی شد؛ "
             f"ظرفیت این اجرا {persian_number(scan_metadata['cap'])} نماد بود."
         )
+        unranked = max(0, scan_metadata['selected'] - scan_metadata.get('ranked', len(results)))
+        if unranked:
+            lines.append(
+                f"نمادهای رتبه‌بندی‌نشده به‌دلیل تاریخچه ناکافی یا خطای دریافت: {persian_number(unranked)} "
+                "(جزئیات در فایل history_failures.csv)."
+            )
         if scan_metadata["selected"] < scan_metadata["eligible"]:
             lines.append("⚠️ این رتبه‌بندی کل بازار نیست؛ بخشی از نمادهای واجد شرایط به‌دلیل محدودیت ظرفیت بررسی نشده‌اند.")
         excluded_variants = scan_metadata.get("excluded_non_primary", 0)
@@ -373,6 +380,10 @@ def build_report(results, generated_at, scan_metadata=None):
     return "\n".join(lines)
 
 
+class InsufficientHistoryError(ValueError):
+    """Raised when a symbol has too few usable completed sessions to rank."""
+
+
 def scan_one_history(item):
     """Fetch and score one symbol's completed daily history."""
     url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{item['code']}/{HISTORY_DAYS}"
@@ -388,7 +399,9 @@ def scan_one_history(item):
     volumes = [number(row.get("qTotTran5J")) for row in completed]
     average, ratio = calculate_volume_ratio(item["volume"], volumes)
     if ratio is None:
-        return None
+        raise InsufficientHistoryError(
+            f"Need at least {MIN_HISTORY_DAYS} usable completed sessions"
+        )
     return {
         "symbol": item["symbol"], "code": item["code"],
         "asset_category": item.get("asset_category", "common_stock"),
@@ -690,7 +703,11 @@ def scan_market():
                     results.append(result)
             except Exception as error:
                 failed += 1
-                reason = type(error).__name__
+                reason = (
+                    "InsufficientHistory"
+                    if isinstance(error, InsufficientHistoryError)
+                    else type(error).__name__
+                )
                 failure_types[reason] = failure_types.get(reason, 0) + 1
                 failure_records.append({
                     "symbol": item["symbol"], "code": item["code"],
