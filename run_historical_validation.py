@@ -207,11 +207,11 @@ def save_validation_outputs(
         if temporal_summaries:
             lines.extend([
                 "",
-                "بررسی زمانی دو‌بخشی (تقسیم تاریخ‌ها به دو بازه متوالی؛ بدون تغییر وزن‌ها):",
+                "بررسی زمانی دو‌بخشی (بدون تغییر وزن‌ها؛ پنج جلسه قبل از مرز برای جلوگیری از هم‌پوشانی حذف شده‌اند):",
             ])
             for cohort, periods in temporal_summaries.items():
                 lines.append(
-                    f"گروه {cohort} | مرز شروع بازه دوم: {periods['split_date']}"
+                    f"گروه {cohort} | پایان بازه اول: پیش از {periods['earlier_cutoff']} | شروع بازه دوم: {periods['split_date']} | جلسات حذف‌شده: {to_persian_digits(periods['purged_sessions'])}"
                 )
                 for period_name, period_label in (
                     ("earlier_period", "بازه اول"),
