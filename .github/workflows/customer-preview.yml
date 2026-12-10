@@ -128,5 +128,7 @@ jobs:
           path: |
             volume_report.csv
             volume_report.txt
+            asset_universe_audit.csv
+            history_failures.csv
           if-no-files-found: ignore
           retention-days: 30
