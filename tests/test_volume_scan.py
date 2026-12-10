@@ -14,6 +14,7 @@ from volume_scan import (
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports, telegram_delivery_enabled,
     select_candidates_by_category, build_fixed_income_fund_audit, selected_asset_categories,
     scan_summary_text, validate_report_artifacts, save_history_failure_audit,
+    is_primary_share_symbol,
 )
 
 
@@ -105,6 +106,14 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(result[0]["instrument_count"], "2")
         self.assertIn("نمادالف", result[0]["sample_symbols"])
         self.assertIn("صندوقالف", result[1]["sample_symbols"])
+
+    def test_only_primary_tickers_are_included_not_trailing_three_variants(self):
+        for symbol in ("شاوان", "شتران", "فملی"):
+            with self.subTest(symbol=symbol):
+                self.assertTrue(is_primary_share_symbol(symbol))
+        for symbol in ("شاوان3", "شتران3", "شاوان۳", "شتران 3"):
+            with self.subTest(symbol=symbol):
+                self.assertFalse(is_primary_share_symbol(symbol))
 
     def test_history_failure_audit_persists_symbol_code_and_reason(self):
         failures = [{
