@@ -2,6 +2,7 @@ import unittest
 import csv
 import os
 import tempfile
+from datetime import date, timedelta
 
 from historical_validation import (
     build_historical_candidates,
@@ -12,9 +13,11 @@ from historical_validation import (
 
 def make_rows(volumes, closes, start=20260101):
     rows = []
+    start_date = date(start // 10000, (start // 100) % 100, start % 100)
     for index, (volume, close) in enumerate(zip(volumes, closes)):
+        session_date = start_date + timedelta(days=index)
         rows.append({
-            "dEven": str(start + index),
+            "dEven": session_date.strftime("%Y%m%d"),
             "qTotTran5J": volume,
             "pClosing": close,
             "qTotCap": volume * close,
@@ -237,7 +240,11 @@ class HistoricalRunnerTests(unittest.TestCase):
     def test_experiment_period_split_is_chronological_and_non_overlapping(self):
         from historical_validation import summarize_experiments_by_period
 
-        dates = [str(20260101 + index) for index in range(20)]
+        start_date = date(2026, 1, 1)
+        dates = [
+            (start_date + timedelta(days=index)).strftime("%Y%m%d")
+            for index in range(20)
+        ]
         candidates = [{"date": date} for date in dates]
         signals = [
             {"date": date, "close": 100, "future_closes": {1: 101, 3: 102, 5: 103}}
