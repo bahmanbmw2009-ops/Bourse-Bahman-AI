@@ -171,6 +171,22 @@ class HistoricalRunnerTests(unittest.TestCase):
         self.assertEqual(len(first_history), 20)
         self.assertEqual(len(second_history), 20)
 
+
+    def test_symbol_history_uses_configured_retry_attempts(self):
+        from run_historical_validation import fetch_symbol_history
+        from volume_scan import HISTORY_REQUEST_ATTEMPTS
+
+        with patch("run_historical_validation.get_json", return_value={
+            "closingPriceDaily": [{"dEven": str(index), "pClosing": 100}
+                                  for index in range(20)]
+        }) as mocked:
+            fetch_symbol_history({"symbol": "نماد آزمایشی", "code": "12345"})
+
+        mocked.assert_called_once_with(
+            "https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceDailyList/12345/90",
+            attempts=HISTORY_REQUEST_ATTEMPTS,
+        )
+
     def test_validation_outputs_include_failure_audit_and_coverage_counts(self):
         from run_historical_validation import save_validation_outputs
         from historical_validation import summarize_historical_signals
