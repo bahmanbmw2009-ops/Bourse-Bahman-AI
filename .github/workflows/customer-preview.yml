@@ -2,6 +2,15 @@ name: BourseAI Customer Preview (No Telegram)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'volume_scan.py'
+      - 'asset_classification.json'
+      - 'tests/**'
+      - 'requirements.txt'
+      - '.github/workflows/customer-preview.yml'
   push:
     branches:
       - main
@@ -56,7 +65,6 @@ jobs:
               )
               try:
                   with urllib.request.urlopen(request, timeout=8) as response:
-                      any_reachable = True
                       body = response.read(2_000_000)
                       summary = {
                           "status": response.status,
@@ -68,16 +76,19 @@ jobs:
                           summary["json_root"] = type(payload).__name__
                           if isinstance(payload, dict):
                               summary["keys"] = list(payload)[:12]
-                              for key in ("marketwatch", "Items", "items"):
-                                  value = payload.get(key)
-                                  if isinstance(value, list):
-                                      summary["row_count"] = len(value)
-                                      break
+                              marketwatch = payload.get("marketwatch")
+                              if isinstance(marketwatch, list):
+                                  summary["row_count"] = len(marketwatch)
+                                  summary["usable_marketwatch"] = bool(marketwatch) and all(
+                                      isinstance(row, dict) for row in marketwatch[:5]
+                                  )
                           elif isinstance(payload, list):
                               summary["row_count"] = len(payload)
                       except (UnicodeDecodeError, json.JSONDecodeError):
                           summary["json_root"] = "non-json"
                       diagnostics.append({"endpoint": name, **summary})
+                      if name == "tsetmc_cdn_marketwatch" and summary.get("usable_marketwatch"):
+                          any_reachable = True
                   print(f"MARKET_DATA_PROBE {name}: {json.dumps(summary, ensure_ascii=False)}")
               except (HTTPError, URLError, TimeoutError, OSError) as error:
                   diagnostics.append({"endpoint": name, "error": f"{type(error).__name__}: {error}"})
