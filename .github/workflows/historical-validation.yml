@@ -33,7 +33,7 @@ concurrency:
 jobs:
   historical-validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -94,9 +94,12 @@ jobs:
       - name: Run historical validation (no Telegram delivery)
         if: steps.market_probe.outputs.any_reachable == 'true'
         env:
-          HISTORY_WORKERS: "12"
-          REQUEST_TIMEOUT_SECONDS: "20"
-          MARKETWATCH_REQUEST_ATTEMPTS: "3"
+          HISTORY_WORKERS: "16"
+          REQUEST_TIMEOUT_SECONDS: "10"
+          HISTORY_REQUEST_ATTEMPTS: "2"
+          MAX_VALIDATION_SYMBOLS: "50"
+          MARKETWATCH_REQUEST_ATTEMPTS: "2"
+        timeout-minutes: 10
         run: python run_historical_validation.py
       - name: Upload historical validation outputs
         if: always() && hashFiles('historical_validation_*.csv', 'historical_validation_report.txt') != ''
