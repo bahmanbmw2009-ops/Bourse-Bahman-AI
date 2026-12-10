@@ -318,6 +318,11 @@ def build_report(results, generated_at, scan_metadata=None):
         )
         if scan_metadata["selected"] < scan_metadata["eligible"]:
             lines.append("⚠️ این رتبه‌بندی کل بازار نیست؛ بخشی از نمادهای واجد شرایط به‌دلیل محدودیت ظرفیت بررسی نشده‌اند.")
+        excluded_variants = scan_metadata.get("excluded_non_primary", 0)
+        if excluded_variants:
+            lines.append(
+                f"نمادهای فرعی با پسوند ۳ که از پایش کنار گذاشته شدند: {persian_number(excluded_variants)}"
+            )
         lines.append("")
     coverage = data_field_coverage(results)
     total = coverage["total"]
