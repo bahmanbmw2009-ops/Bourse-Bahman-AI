@@ -431,6 +431,16 @@ def save_classification_audit(rows):
     print(f"Asset classification audit saved: {len(groups)} distinct flow/yVal combinations")
 
 
+def save_history_failure_audit(failures, path="history_failures.csv"):
+    """Persist per-symbol history failures so coverage gaps can be diagnosed."""
+    fields = ["symbol", "code", "failure_reason"]
+    with open(path, "w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(failures)
+    print(f"History failure audit saved: {len(failures)} records")
+
+
 
 
 def _extract_ins_codes(value):
@@ -651,6 +661,7 @@ def scan_market():
 
     results, failed = [], 0
     failure_types = {}
+    failure_records = []
     completed_count = 0
     with ThreadPoolExecutor(max_workers=HISTORY_WORKERS) as executor:
         futures = {executor.submit(scan_one_history, item): item for item in candidates}
@@ -664,6 +675,10 @@ def scan_market():
                 failed += 1
                 reason = type(error).__name__
                 failure_types[reason] = failure_types.get(reason, 0) + 1
+                failure_records.append({
+                    "symbol": item["symbol"], "code": item["code"],
+                    "failure_reason": reason,
+                })
                 print(f"History error for {item['symbol']} ({reason}): {str(error)[:160]}")
             completed_count += 1
             if completed_count % 10 == 0 or completed_count == len(candidates):
@@ -677,6 +692,7 @@ def scan_market():
         print(f"History failure summary: {failed}/{len(candidates)} failed; {summary}")
     else:
         print(f"History failure summary: 0/{len(candidates)} failed")
+    save_history_failure_audit(failure_records)
 
     apply_attention_score(results)
     scan_metadata = {
