@@ -2,6 +2,8 @@ import unittest
 import csv
 import os
 import tempfile
+from datetime import date, timedelta
+from unittest.mock import patch
 
 from historical_validation import (
     build_historical_candidates,
@@ -12,9 +14,11 @@ from historical_validation import (
 
 def make_rows(volumes, closes, start=20260101):
     rows = []
+    start_date = date(start // 10000, (start // 100) % 100, start % 100)
     for index, (volume, close) in enumerate(zip(volumes, closes)):
+        session_date = start_date + timedelta(days=index)
         rows.append({
-            "dEven": str(start + index),
+            "dEven": session_date.strftime("%Y%m%d"),
             "qTotTran5J": volume,
             "pClosing": close,
             "qTotCap": volume * close,
@@ -88,8 +92,85 @@ class HistoricalValidationTests(unittest.TestCase):
         self.assertEqual(summary[1]["samples"], 0)
         self.assertIsNone(summary[1]["average_return_pct"])
 
+    def test_price_momentum_features_use_only_signal_and_prior_closes(self):
+        from historical_validation import build_historical_candidates
+
+        closes = [1000 + index * 10 for index in range(16)]
+        rows = make_rows([100] * 10 + [500] + [100] * 5, closes)
+        candidates = build_historical_candidates({"نمادالف": rows})
+        signal = next(item for item in candidates if item["date"] == rows[10]["dEven"])
+        self.assertAlmostEqual(signal["return_5d_pct"], (1100 / 1050 - 1) * 100)
+        self.assertAlmostEqual(signal["return_10d_pct"], 10.0)
+        self.assertIsNone(signal["return_20d_pct"])
+        # Changing all future prices must not alter features known on signal day.
+        altered = [dict(row) for row in rows]
+        for row in altered[11:]:
+            row["pClosing"] = 1
+        changed = build_historical_candidates({"نمادالف": altered})
+        changed_signal = next(item for item in changed if item["date"] == rows[10]["dEven"])
+        self.assertEqual(signal["return_5d_pct"], changed_signal["return_5d_pct"])
+        self.assertEqual(signal["return_10d_pct"], changed_signal["return_10d_pct"])
+
+    def test_positive_trend_experiment_filters_nonpositive_5d_or_10d(self):
+        from historical_validation import select_top_signals
+
+        candidates = [
+            {"date": "1", "symbol": "الف", "attention_score": 90,
+             "return_5d_pct": 2, "return_10d_pct": 1},
+            {"date": "1", "symbol": "ب", "attention_score": 100,
+             "return_5d_pct": -1, "return_10d_pct": 2},
+            {"date": "1", "symbol": "ج", "attention_score": 80,
+             "return_5d_pct": 2, "return_10d_pct": 0},
+            {"date": "1", "symbol": "د", "attention_score": 70,
+             "return_5d_pct": 1, "return_10d_pct": 1},
+        ]
+        selected = select_top_signals(
+            candidates, "attention_score", positive_trend_only=True
+        )
+        self.assertEqual([item["symbol"] for item in selected], ["الف", "د"])
+
+    def test_experiment_builder_returns_three_comparable_cohorts(self):
+        from historical_validation import build_historical_experiments
+
+        history = {
+            "الف": make_rows([100] * 10 + [500] + [100] * 5,
+                             [1000 + index * 10 for index in range(16)]),
+            "ب": make_rows([100] * 10 + [400] + [100] * 5,
+                           [1000 + index * 5 for index in range(16)]),
+            "ج": make_rows([100] * 10 + [300] + [100] * 5,
+                           [1000 - index * 2 for index in range(16)]),
+            "د": make_rows([100] * 10 + [200] + [100] * 5,
+                           [1000 + index * 3 for index in range(16)]),
+        }
+        variants = build_historical_experiments(history)
+        self.assertEqual(
+            set(variants),
+            {"top_3_volume", "top_3_volume_trend", "top_3_positive_5d_10d"},
+        )
+        self.assertTrue(all(len(items) <= 3 for items in variants.values()))
+
 
 class HistoricalRunnerTests(unittest.TestCase):
+    def test_same_display_name_keeps_distinct_instrument_codes(self):
+        from run_historical_validation import fetch_symbol_history
+
+        history_rows = [{"dEven": str(index), "pClosing": 100} for index in range(20)]
+        with patch("run_historical_validation.get_json", return_value={
+            "closingPriceDaily": history_rows
+        }):
+            first_key, first_history = fetch_symbol_history({
+                "symbol": "نماد تکراری", "code": "1001"
+            })
+            second_key, second_history = fetch_symbol_history({
+                "symbol": "نماد تکراری", "code": "2002"
+            })
+
+        self.assertNotEqual(first_key, second_key)
+        self.assertIn("1001", first_key)
+        self.assertIn("2002", second_key)
+        self.assertEqual(len(first_history), 20)
+        self.assertEqual(len(second_history), 20)
+
     def test_validation_outputs_include_failure_audit_and_coverage_counts(self):
         from run_historical_validation import save_validation_outputs
         from historical_validation import summarize_historical_signals
@@ -175,6 +256,36 @@ class HistoricalRunnerTests(unittest.TestCase):
         selected = select_validation_universe(rows, mapping, limit=2)
         self.assertEqual(len(selected), 2)
         self.assertEqual({item["code"] for item in selected}, {"3", "4"})
+
+
+    def test_experiment_period_split_is_chronological_and_non_overlapping(self):
+        from historical_validation import summarize_experiments_by_period
+
+        start_date = date(2026, 1, 1)
+        dates = [
+            (start_date + timedelta(days=index)).strftime("%Y%m%d")
+            for index in range(20)
+        ]
+        candidates = [{"date": date} for date in dates]
+        signals = [
+            {"date": date, "close": 100, "future_closes": {1: 101, 3: 102, 5: 103}}
+            for date in dates
+        ]
+        result = summarize_experiments_by_period(
+            {"fixed_model": signals}, candidates
+        )
+        periods = result["fixed_model"]
+        self.assertEqual(periods["split_date"], dates[10])
+        self.assertEqual(periods["earlier_cutoff"], dates[5])
+        self.assertEqual(periods["purged_sessions"], 5)
+        self.assertEqual(periods["earlier_period"][1]["samples"], 5)
+        self.assertEqual(periods["later_period"][1]["samples"], 10)
+        self.assertAlmostEqual(
+            periods["earlier_period"][1]["average_return_pct"], 1.0
+        )
+        self.assertAlmostEqual(
+            periods["later_period"][1]["average_return_pct"], 1.0
+        )
 
 
 if __name__ == "__main__":

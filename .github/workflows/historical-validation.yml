@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - "experiment/**"
     paths:
       - 'historical_validation.py'
       - 'run_historical_validation.py'
@@ -15,6 +16,7 @@ on:
   pull_request:
     branches:
       - main
+      - "feature/**"
     paths:
       - 'historical_validation.py'
       - 'run_historical_validation.py'
@@ -27,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bourse-ai-historical-validation
+  group: bourse-ai-historical-validation-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
