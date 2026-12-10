@@ -214,6 +214,30 @@ def select_top_signals(candidates, score_key="attention_score", positive_trend_o
     return selected
 
 
+
+def summarize_experiments_by_period(experiment_signals, reference_candidates):
+    """Compare fixed ranking variants across chronological, non-overlapping periods.
+
+    The split is descriptive rather than model training: all ranking rules and
+    weights remain fixed before the later period is evaluated.
+    """
+    dates = sorted({item["date"] for item in reference_candidates})
+    if len(dates) < 2:
+        return {}
+    split_index = max(1, len(dates) // 2)
+    split_date = dates[split_index]
+    results = {}
+    for cohort, signals in experiment_signals.items():
+        earlier = [item for item in signals if item["date"] < split_date]
+        later = [item for item in signals if item["date"] >= split_date]
+        results[cohort] = {
+            "earlier_period": summarize_historical_signals(earlier),
+            "later_period": summarize_historical_signals(later),
+            "split_date": split_date,
+        }
+    return results
+
+
 def build_historical_experiments(history_by_symbol):
     """Return baseline and price-trend variants for side-by-side validation."""
     candidates = build_historical_candidates(history_by_symbol)
