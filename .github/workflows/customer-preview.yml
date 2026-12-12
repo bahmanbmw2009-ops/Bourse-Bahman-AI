@@ -130,7 +130,7 @@ jobs:
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
-          MAX_SYMBOLS: "250"
+          MAX_SYMBOLS: "650"
           HISTORY_WORKERS: "20"
           REQUEST_TIMEOUT_SECONDS: "10"
           HISTORY_REQUEST_ATTEMPTS: "2"
