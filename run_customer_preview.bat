@@ -44,5 +44,6 @@ echo SUCCESS: Preview files are in this folder:
 echo   volume_report.txt
 echo   volume_report.csv
 echo   asset_universe_audit.csv
+echo   history_failures.csv
 echo.
 pause
