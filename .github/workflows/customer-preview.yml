@@ -17,6 +17,7 @@ on:
   push:
     branches:
       - main
+      - feature/mvp-common-stock-only
     paths:
       - 'volume_scan.py'
       - 'asset_classification.json'
