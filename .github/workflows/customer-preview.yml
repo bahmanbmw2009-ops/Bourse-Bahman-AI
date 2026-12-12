@@ -96,7 +96,7 @@ jobs:
           with open("market_data_probe.json", "w", encoding="utf-8") as file:
               json.dump(diagnostics, file, ensure_ascii=False, indent=2)
           with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("any_reachable=" + str(any_reachable).lower() + "\\n")
+              output.write("any_reachable=" + str(any_reachable).lower() + "\n")
           PY
       - name: Upload market data diagnostics
         if: always() && hashFiles('market_data_probe.json') != ''
