@@ -720,11 +720,12 @@ def scan_market():
                     else type(error).__name__
                 )
                 failure_types[reason] = failure_types.get(reason, 0) + 1
+                detail = " ".join(str(error).split())[:240]
                 failure_records.append({
                     "symbol": item["symbol"], "code": item["code"],
-                    "failure_reason": reason,
+                    "failure_reason": reason if not detail else f"{reason}: {detail}",
                 })
-                print(f"History error for {item['symbol']} ({reason}): {str(error)[:160]}")
+                print(f"History error for {item['symbol']} ({reason}): {detail[:160]}")
             completed_count += 1
             if completed_count % 10 == 0 or completed_count == len(candidates):
                 print(f"Processed {completed_count}/{len(candidates)}")
