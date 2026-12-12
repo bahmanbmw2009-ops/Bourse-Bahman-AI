@@ -107,11 +107,12 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("نمادالف", result[0]["sample_symbols"])
         self.assertIn("صندوقالف", result[1]["sample_symbols"])
 
-    def test_only_primary_tickers_are_included_not_trailing_three_variants(self):
+    def test_only_primary_tickers_are_included_not_numeric_suffix_variants(self):
         for symbol in ("شاوان", "شتران", "فملی"):
             with self.subTest(symbol=symbol):
                 self.assertTrue(is_primary_share_symbol(symbol))
-        for symbol in ("شاوان3", "شتران3", "شاوان۳", "شتران 3", "نماد٣"):
+        for symbol in ("شاوان3", "شتران3", "شاوان۳", "شتران 3", "نماد٣",
+                       "سيسكو2", "وخاور۲", "آوند4", "نماد٢"):
             with self.subTest(symbol=symbol):
                 self.assertFalse(is_primary_share_symbol(symbol))
 
@@ -519,7 +520,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("در فهرست زنده بازار ۶۵۰ سهم عادی اصلی شناسایی شد؛ ۶۴۰ نماد حجم معامله مثبت داشت و ۱۰ نماد بدون معامله بود", report)
         self.assertIn("از ۶۴۰ نماد واجد شرایط، ۶۰ نماد برای بررسی تاریخچه انتخاب شد", report)
         self.assertIn("این رتبه‌بندی کل بازار نیست", report)
-        self.assertIn("نمادهای فرعی با پسوند ۳ که از پایش کنار گذاشته شدند: ۱۲", report)
+        self.assertIn("نمادهای فرعی با پسوند عددی که از پایش کنار گذاشته شدند: ۱۲", report)
 
     def test_report_discloses_selected_vs_ranked_history_coverage(self):
         report = build_report(

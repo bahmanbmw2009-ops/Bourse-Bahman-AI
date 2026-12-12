@@ -333,7 +333,7 @@ def build_report(results, generated_at, scan_metadata=None):
         excluded_variants = scan_metadata.get("excluded_non_primary", 0)
         if excluded_variants:
             lines.append(
-                f"نمادهای فرعی با پسوند ۳ که از پایش کنار گذاشته شدند: {persian_number(excluded_variants)}"
+                f"نمادهای فرعی با پسوند عددی که از پایش کنار گذاشته شدند: {persian_number(excluded_variants)}"
             )
         lines.append("")
     coverage = data_field_coverage(results)
@@ -570,9 +570,9 @@ def get_market_watch_rows(attempts=3):
 
 
 def is_primary_share_symbol(symbol):
-    """Exclude TSETMC secondary/variant tickers marked with a trailing 3."""
+    """Exclude secondary/variant tickers carrying a numeric suffix."""
     normalized = "".join(str(symbol or "").split())
-    return not normalized.endswith(("3", "۳", "٣"))
+    return not normalized[-1:].isdigit()
 
 
 def sort_candidates_by_liquidity(candidates):
@@ -679,7 +679,7 @@ def scan_market():
         for category in sorted(selected_categories)
     ))
     print(f"Selected asset categories: {', '.join(sorted(selected_categories))}")
-    print(f"Excluded non-primary tickers with trailing 3: {excluded_non_primary_symbols}")
+    print(f"Excluded non-primary tickers with numeric suffix: {excluded_non_primary_symbols}")
     print(scan_summary_text(
         len(rows), excluded_instrument_types, eligible_company_count, len(candidates)
     ))

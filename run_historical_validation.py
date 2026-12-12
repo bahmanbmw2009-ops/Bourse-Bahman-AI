@@ -138,7 +138,7 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
         f"تعداد سیگنال‌های منتخب: {to_persian_digits(len(signals))}",
         f"تعداد نمادهای دارای خطا/داده ناکافی: {to_persian_digits(len(failures))}",
         "",
-        "نتیجه بازده قیمت پایانی سه نماد برتر هر روز:",
+        "نتیجه بازده قیمت پایانی پنج نماد برتر هر روز:",
     ]
     for horizon, metrics in sorted(summary.items()):
         avg = metrics["average_return_pct"]
@@ -166,7 +166,7 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
                 f"بازده مثبت {persian_number(win, 1) if win is not None else '—'}٪"
             )
     if baseline_summary is not None:
-        lines.extend(["", "مقایسه مستقیم سه نماد برتر با کل نامزدها:"])
+        lines.extend(["", "مقایسه مستقیم پنج نماد برتر با کل نامزدها:"])
         for horizon, metrics in sorted(summary.items()):
             baseline = baseline_summary.get(horizon, {})
             top_average = metrics.get("average_return_pct")
@@ -176,11 +176,11 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
             difference = round(top_average - baseline_average, 3)
             difference_text = persian_number(abs(difference), 3)
             if difference < 0:
-                comparison = f"میانگین سه نماد برتر {difference_text} واحد درصد کمتر بود؛ برتری رتبه‌بندی تأیید نشد."
+                comparison = f"میانگین پنج نماد برتر {difference_text} واحد درصد کمتر بود؛ برتری رتبه‌بندی تأیید نشد."
             elif difference > 0:
                 comparison = f"میانگین سه نماد برتر {difference_text} واحد درصد بیشتر بود؛ این نتیجه نیازمند آزمون مستقل است."
             else:
-                comparison = "میانگین بازده سه نماد برتر با مجموعه کامل برابر بود."
+                comparison = "میانگین بازده پنج نماد برتر با مجموعه کامل برابر بود."
             lines.append(f"{to_persian_digits(horizon)} روز: {comparison}")
         lines.append("این مقایسه توصیفی است و به‌تنهایی معناداری آماری یا قابلیت معامله را اثبات نمی‌کند.")
     lines.extend([
