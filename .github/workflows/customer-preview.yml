@@ -126,11 +126,11 @@ jobs:
         run: echo "Live scan skipped safely; use the documented local Windows preview on a network with access to TSETMC."
       - name: Generate live ordinary-share report without Telegram delivery
         if: steps.market_probe.outputs.any_reachable == 'true'
-        timeout-minutes: 12
+        timeout-minutes: 15
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
-          MAX_SYMBOLS: "200"
+          MAX_SYMBOLS: "650"
           HISTORY_WORKERS: "16"
           REQUEST_TIMEOUT_SECONDS: "10"
           HISTORY_REQUEST_ATTEMPTS: "2"

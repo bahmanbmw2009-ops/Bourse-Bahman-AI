@@ -17,7 +17,11 @@ if errorlevel 1 (
 
 set ASSET_CATEGORIES=common_stock
 set SEND_TELEGRAM=false
-set MAX_SYMBOLS=200
+set MAX_SYMBOLS=650
+set HISTORY_WORKERS=16
+set REQUEST_TIMEOUT_SECONDS=10
+set HISTORY_REQUEST_ATTEMPTS=2
+set MARKETWATCH_REQUEST_ATTEMPTS=3
 
 echo.
 echo [1/2] Running unit tests...
