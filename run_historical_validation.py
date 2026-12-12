@@ -78,7 +78,12 @@ def fetch_validation_histories(candidates):
                 else:
                     failures.append((candidate["symbol"], "insufficient_history"))
             except Exception as error:
-                failures.append((candidate["symbol"], type(error).__name__))
+                detail = " ".join(str(error).split())[:240]
+                reason = type(error).__name__
+                failures.append((
+                    candidate["symbol"],
+                    reason if not detail else f"{reason}: {detail}",
+                ))
     return histories, failures
 
 
