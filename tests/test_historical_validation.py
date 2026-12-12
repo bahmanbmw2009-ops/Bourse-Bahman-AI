@@ -100,7 +100,7 @@ class HistoricalRunnerTests(unittest.TestCase):
                 os.chdir(directory)
                 save_validation_outputs(
                     [], summarize_historical_signals([]),
-                    [("نماد الف", "RuntimeError"), ("نماد ب", "insufficient_history")],
+                    [("نماد الف", "RuntimeError: TSETMC request failed: timed out"), ("نماد ب", "insufficient_history")],
                     history_count=8, candidate_count=10,
                 )
                 with open("historical_validation_failures.csv", encoding="utf-8-sig") as file:
@@ -113,6 +113,7 @@ class HistoricalRunnerTests(unittest.TestCase):
         self.assertEqual(len(failures), 2)
         self.assertEqual(failures[0]["symbol"], "نماد الف")
         self.assertIn("RuntimeError", failures[0]["failure_reason"])
+        self.assertIn("timed out", failures[0]["failure_reason"])
         self.assertIn("۸", report)
         self.assertIn("۱۰", report)
 
