@@ -118,7 +118,7 @@ class VolumeScannerTests(unittest.TestCase):
     def test_history_failure_audit_persists_symbol_code_and_reason(self):
         failures = [{
             "symbol": "نماد آزمایشی", "code": "12345",
-            "failure_reason": "RuntimeError",
+            "failure_reason": "RuntimeError: TSETMC request failed after 2 attempt(s): timed out",
         }]
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "history_failures.csv")
