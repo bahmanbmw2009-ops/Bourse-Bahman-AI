@@ -7,6 +7,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from volume_scan import (
+    MAX_SYMBOLS,
     apply_attention_score, build_report, calculate_volume_ratio, get_market_watch_rows, gregorian_to_jalali,
     scan_one_history, market_data_quality_flags,
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
@@ -216,6 +217,9 @@ class VolumeScannerTests(unittest.TestCase):
             "investment_fund": 40,
         })
         self.assertEqual(len({item["code"] for item in selected}), 200)
+
+    def test_default_history_scan_capacity_covers_current_ordinary_share_universe(self):
+        self.assertEqual(MAX_SYMBOLS, 650)
 
     def test_full_market_capacity_covers_all_eligible_shares(self):
         candidates = [
