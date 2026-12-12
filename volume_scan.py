@@ -355,7 +355,7 @@ def build_report(results, generated_at, scan_metadata=None):
         lines.append(f"🔹 {category_label} | {to_persian_digits(min(len(items), TOP_RESULTS_PER_CATEGORY))} نماد برتر")
         for item in items[:TOP_RESULTS_PER_CATEGORY]:
             rank += 1
-            lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | امتیاز توجه: {persian_number(item.get('attention_score', 0))}/۱۰۰ | حجم: {persian_number(item['current_volume'])}")
+            lines.append(f"{to_persian_digits(rank)}) {to_persian_digits(item['symbol'])} | امتیاز توجه: {persian_number(item.get('attention_score', 0))}/۱۰۰ | حجم: {persian_number(item['current_volume'])}")
             lines.append(
                 f"   میانگین: {persian_number(item['average_volume_20d'])} | "
                 f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
@@ -785,6 +785,7 @@ def save_reports(results, generated_at, scan_metadata=None):
         writer.writeheader()
         for item in results:
             row = dict(item)
+            row["symbol"] = to_persian_digits(row.get("symbol", ""))
             flags = row.get("data_quality_flags")
             if isinstance(flags, (list, tuple)):
                 row["data_quality_flags"] = "؛ ".join(str(flag) for flag in flags)
