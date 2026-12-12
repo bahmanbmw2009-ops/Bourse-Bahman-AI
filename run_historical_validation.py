@@ -98,7 +98,7 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
         writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
         for horizon, metrics in sorted(summary.items()):
-            writer.writerow({"cohort": "top_3", "horizon_sessions": horizon, **metrics})
+            writer.writerow({"cohort": "top_5", "horizon_sessions": horizon, **metrics})
             if baseline_summary is not None:
                 writer.writerow({"cohort": "all_eligible_candidates", "horizon_sessions": horizon, **baseline_summary[horizon]})
 
@@ -202,7 +202,7 @@ def main():
         f"{VALIDATION_HISTORY_ROWS} daily rows requested per symbol"
     )
     histories, failures = fetch_validation_histories(candidates)
-    # Compare the selected top three against the full eligible cross-section.
+    # Compare the selected top five against the full eligible cross-section.
     all_candidates = build_historical_candidates(histories)
     signals = build_historical_signals(histories)
     summary = summarize_historical_signals(signals)

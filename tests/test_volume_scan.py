@@ -444,7 +444,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("امتیاز توجه: ۷۰٪ افزایش حجم + ۳۰٪ رتبه ارزش معاملات", report)
         self.assertNotIn("اختلاف:", report)
 
-    def test_customer_report_limits_each_category_to_top_three(self):
+    def test_customer_report_limits_each_category_to_top_five(self):
         results = [
             {
                 "symbol": f"نماد{index}", "asset_category": "common_stock",
@@ -454,15 +454,14 @@ class VolumeScannerTests(unittest.TestCase):
                 "close_price": 1200, "price_change_percent": 2.0,
                 "trade_value": 240000,
             }
-            for index in range(1, 5)
+            for index in range(1, 7)
         ]
         report = build_report(
             results, datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran"))
         )
-        self.assertIn("نماد۱", report)
-        self.assertIn("نماد۲", report)
-        self.assertIn("نماد۳", report)
-        self.assertNotIn("نماد۴", report)
+        for index in range(1, 6):
+            self.assertIn(f"نماد{to_persian_digits(index)}", report)
+        self.assertNotIn("نماد۶", report)
 
     def test_report_explains_attention_score_components(self):
         report = build_report([{

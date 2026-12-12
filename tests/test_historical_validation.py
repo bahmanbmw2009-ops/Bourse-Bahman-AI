@@ -61,7 +61,7 @@ class HistoricalValidationTests(unittest.TestCase):
         self.assertEqual(summary[3]["average_return_pct"], 3.0)
         self.assertEqual(summary[5]["average_return_pct"], 5.0)
 
-    def test_only_top_three_symbols_per_day_are_selected(self):
+    def test_only_top_five_symbols_per_day_are_selected(self):
         history = {}
         for index in range(5):
             volumes = [100] * 10 + [200 + index * 100] + [100] * 5
@@ -69,7 +69,7 @@ class HistoricalValidationTests(unittest.TestCase):
             history[f"S{index}"] = make_rows(volumes, closes)
         signals = build_historical_signals(history)
         first_signal_date = make_rows([100] * 10 + [200] + [100] * 5, [1000] * 16)[10]["dEven"]
-        self.assertEqual(sum(item["date"] == first_signal_date for item in signals), 3)
+        self.assertEqual(sum(item["date"] == first_signal_date for item in signals), 5)
 
     def test_all_candidate_builder_retains_full_daily_universe(self):
         history = {}
@@ -81,7 +81,7 @@ class HistoricalValidationTests(unittest.TestCase):
         signals = build_historical_signals(history)
         first_date = make_rows([100] * 10 + [200] + [100] * 5, [1000] * 16)[10]["dEven"]
         self.assertEqual(sum(item["date"] == first_date for item in candidates), 5)
-        self.assertEqual(sum(item["date"] == first_date for item in signals), 3)
+        self.assertEqual(sum(item["date"] == first_date for item in signals), 5)
 
     def test_empty_forward_data_returns_zero_sample_summary(self):
         summary = summarize_historical_signals([])
