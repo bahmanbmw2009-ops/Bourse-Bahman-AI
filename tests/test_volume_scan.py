@@ -7,13 +7,15 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from volume_scan import (
+    MAX_SYMBOLS,
     apply_attention_score, build_report, calculate_volume_ratio, get_market_watch_rows, gregorian_to_jalali,
     scan_one_history, market_data_quality_flags,
     is_eligible_company_stock, classify_instrument, instrument_classification_pair,
     jalali_datetime_text, market_volume, persian_number, save_classification_audit,
     to_persian_digits, volume_quality_flag, data_field_coverage, save_reports, telegram_delivery_enabled,
     select_candidates_by_category, build_fixed_income_fund_audit, selected_asset_categories,
-    scan_summary_text, validate_report_artifacts,
+    scan_summary_text, validate_report_artifacts, save_history_failure_audit,
+    is_primary_share_symbol,
 )
 
 
@@ -78,10 +80,11 @@ class VolumeScannerTests(unittest.TestCase):
             selected = selected_asset_categories()
         self.assertEqual(selected, {"common_stock"})
 
-    def test_explicit_category_selection_remains_available_for_future_rollout(self):
-        with patch.dict("os.environ", {"ASSET_CATEGORIES": "gold_fund"}):
-            selected = selected_asset_categories()
-        self.assertEqual(selected, {"gold_fund"})
+    def test_mvp_scope_cannot_be_overridden_by_environment(self):
+        for override in ("gold_fund", "rights", "investment_fund", "rights,gold_fund", "all"):
+            with self.subTest(override=override):
+                with patch.dict("os.environ", {"ASSET_CATEGORIES": override}):
+                    self.assertEqual(selected_asset_categories(), {"common_stock"})
 
     def test_classification_audit_groups_codes_and_sample_symbols(self):
         rows = [
@@ -104,6 +107,27 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(result[0]["instrument_count"], "2")
         self.assertIn("نمادالف", result[0]["sample_symbols"])
         self.assertIn("صندوقالف", result[1]["sample_symbols"])
+
+    def test_only_primary_tickers_are_included_not_numeric_suffix_variants(self):
+        for symbol in ("شاوان", "شتران", "فملی"):
+            with self.subTest(symbol=symbol):
+                self.assertTrue(is_primary_share_symbol(symbol))
+        for symbol in ("شاوان3", "شتران3", "شاوان۳", "شتران 3", "نماد٣",
+                       "سيسكو2", "وخاور۲", "آوند4", "نماد٢"):
+            with self.subTest(symbol=symbol):
+                self.assertFalse(is_primary_share_symbol(symbol))
+
+    def test_history_failure_audit_persists_symbol_code_and_reason(self):
+        failures = [{
+            "symbol": "نماد آزمایشی", "code": "12345",
+            "failure_reason": "RuntimeError: TSETMC request failed after 2 attempt(s): timed out",
+        }]
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "history_failures.csv")
+            save_history_failure_audit(failures, path)
+            with open(path, encoding="utf-8-sig", newline="") as file:
+                rows = list(csv.DictReader(file))
+        self.assertEqual(rows, failures)
 
     def test_fixed_income_fund_audit_matches_exact_marketwatch_inscode(self):
         payload = {"funds": [
@@ -194,6 +218,18 @@ class VolumeScannerTests(unittest.TestCase):
         })
         self.assertEqual(len({item["code"] for item in selected}), 200)
 
+    def test_default_history_scan_capacity_covers_current_ordinary_share_universe(self):
+        self.assertEqual(MAX_SYMBOLS, 650)
+
+    def test_full_market_capacity_covers_all_eligible_shares(self):
+        candidates = [
+            {"asset_category": "common_stock", "code": str(i), "volume": 10000 - i}
+            for i in range(619)
+        ]
+        selected = select_candidates_by_category(candidates, {"common_stock"}, 1000)
+        self.assertEqual(len(selected), 619)
+        self.assertEqual({item["code"] for item in selected}, {str(i) for i in range(619)})
+
     def test_candidate_selection_prefers_traded_value_then_falls_back_to_volume(self):
         candidates = [
             {"asset_category": "common_stock", "code": "A", "volume": 900000, "trade_value": 9000},
@@ -277,6 +313,20 @@ class VolumeScannerTests(unittest.TestCase):
             attempts=4,
         )
         self.assertEqual(result["volume_ratio"], 3.0)
+
+    def test_insufficient_history_is_explicitly_auditable(self):
+        item = {
+            "code": "123", "symbol": "نماد", "today": "14050916",
+            "volume": 300, "asset_category": "common_stock",
+            "asset_category_label": "سهام عادی",
+        }
+        history = {"closingPriceDaily": [
+            {"dEven": f"140509{day:02d}", "qTotTran5J": 100}
+            for day in range(1, 10)
+        ]}
+        with patch("volume_scan.get_json", return_value=history):
+            with self.assertRaisesRegex(ValueError, "Need at least"):
+                scan_one_history(item)
 
     def test_history_scan_uses_conservative_connection_settings(self):
         from volume_scan import HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS
@@ -399,6 +449,25 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("امتیاز توجه: ۷۰٪ افزایش حجم + ۳۰٪ رتبه ارزش معاملات", report)
         self.assertNotIn("اختلاف:", report)
 
+    def test_customer_report_limits_each_category_to_top_five(self):
+        results = [
+            {
+                "symbol": f"نماد{index}", "asset_category": "common_stock",
+                "asset_category_label": "سهام عادی", "current_volume": 300,
+                "average_volume_20d": 100, "volume_ratio": 3.0,
+                "volume_increase_percent": 200.0, "attention_score": 90 - index,
+                "close_price": 1200, "price_change_percent": 2.0,
+                "trade_value": 240000,
+            }
+            for index in range(1, 7)
+        ]
+        report = build_report(
+            results, datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran"))
+        )
+        for index in range(1, 6):
+            self.assertIn(f"نماد{to_persian_digits(index)}", report)
+        self.assertNotIn("نماد۶", report)
+
     def test_report_explains_attention_score_components(self):
         report = build_report([{
             "symbol": "نماد", "current_volume": 300,
@@ -450,17 +519,38 @@ class VolumeScannerTests(unittest.TestCase):
                 "trade_value": 240000,
             }],
             datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
-            {"eligible": 640, "selected": 60, "cap": 60},
+            {"listed": 650, "eligible": 640, "no_trade": 10, "selected": 60, "cap": 60, "excluded_non_primary": 12},
         )
+        self.assertIn("در فهرست زنده بازار ۶۵۰ سهم عادی اصلی شناسایی شد؛ ۶۴۰ نماد حجم معامله مثبت داشت و ۱۰ نماد بدون معامله بود", report)
         self.assertIn("از ۶۴۰ نماد واجد شرایط، ۶۰ نماد برای بررسی تاریخچه انتخاب شد", report)
         self.assertIn("این رتبه‌بندی کل بازار نیست", report)
+        self.assertIn("نمادهای فرعی با پسوند عددی که از پایش کنار گذاشته شدند: ۱۲", report)
+
+    def test_report_discloses_selected_vs_ranked_history_coverage(self):
+        report = build_report(
+            [{
+                "symbol": "نماد", "current_volume": 300,
+                "average_volume_20d": 100, "volume_ratio": 3.0,
+                "volume_increase_percent": 200.0, "attention_score": 50,
+                "close_price": 1200, "price_change_percent": 2.0,
+                "trade_value": 240000,
+            }],
+            datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
+            {
+                "eligible": 619, "selected": 200, "ranked": 188,
+                "failed": 12, "cap": 200,
+            },
+        )
+        self.assertIn("۲۰۰ نماد برای بررسی تاریخچه انتخاب شد", report)
+        self.assertIn("۱۸۸ نماد با داده کافی رتبه‌بندی شد", report)
+        self.assertIn("نمادهای رتبه‌بندی‌نشده به‌دلیل تاریخچه ناکافی یا خطای دریافت: ۱۲", report)
 
     def test_scan_summary_uses_asset_neutral_wording(self):
         summary = scan_summary_text(3811, 1200, 640, 200)
         self.assertIn("Received 3811 instruments", summary)
         self.assertIn("excluded 1200 instruments outside selected categories", summary)
         self.assertIn("eligible instruments with volume 640", summary)
-        self.assertIn("historical checks 200 (cap 200)", summary)
+        self.assertIn("historical checks 200 (cap 650)", summary)
         self.assertNotIn("shares", summary)
         self.assertNotIn("company", summary)
 

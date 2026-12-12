@@ -2,7 +2,7 @@ name: BourseAI Customer Preview (No Telegram)
 
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches:
       - main
     paths:
@@ -11,6 +11,22 @@ on:
       - 'tests/**'
       - 'requirements.txt'
       - '.github/workflows/customer-preview.yml'
+      - 'README.md'
+      - 'MVP_QUICK_START_FA.md'
+      - 'run_customer_preview.bat'
+  push:
+    branches:
+      - main
+      - feature/mvp-common-stock-only
+    paths:
+      - 'volume_scan.py'
+      - 'asset_classification.json'
+      - 'tests/**'
+      - 'requirements.txt'
+      - '.github/workflows/customer-preview.yml'
+      - 'README.md'
+      - 'MVP_QUICK_START_FA.md'
+      - 'run_customer_preview.bat'
 
 permissions:
   contents: read
@@ -22,7 +38,7 @@ concurrency:
 jobs:
   customer-preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -34,58 +50,42 @@ jobs:
         run: |
           python -m compileall -q .
           python -m unittest discover -s tests -v
-      - name: Probe market data endpoints (diagnostic only)
+      - name: Probe primary TSETMC endpoint (diagnostic only)
         id: market_probe
         run: |
           python - <<'PY'
           import json
+          import os
           import urllib.request
           from urllib.error import HTTPError, URLError
 
-          endpoints = {
-              "tsetmc_cdn_marketwatch": "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9&showTraded=true&withBestLimits=false&hEven=0&RefID=0",
-              "tse_webgw_cash": "https://webgw.tse.ir/InstrumentProvider/api/v1/MarketWatch/MarketWatchCash/fa",
-              "tsetmc_legacy_excel": "https://old.tsetmc.com/tsev2/excel/MarketWatchPlus.aspx?d=0",
-          }
-          diagnostics = []
-          any_reachable = False
-          for name, url in endpoints.items():
-              request = urllib.request.Request(
-                  url,
-                  headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json, text/plain, */*"},
+          url = "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9&showTraded=true&withBestLimits=false&hEven=0&RefID=0"
+          item = {"endpoint": "tsetmc_cdn_marketwatch"}
+          reachable = False
+          request = urllib.request.Request(
+              url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=12) as response:
+                  body = response.read(2_000_000)
+                  payload = json.loads(body.decode("utf-8-sig"))
+              rows = payload.get("marketwatch") if isinstance(payload, dict) else None
+              reachable = isinstance(rows, list) and bool(rows) and all(
+                  isinstance(row, dict) for row in rows[:5]
               )
-              try:
-                  with urllib.request.urlopen(request, timeout=8) as response:
-                      any_reachable = True
-                      body = response.read(2_000_000)
-                      summary = {
-                          "status": response.status,
-                          "content_type": response.headers.get("Content-Type", ""),
-                          "bytes_read": len(body),
-                      }
-                      try:
-                          payload = json.loads(body.decode("utf-8-sig"))
-                          summary["json_root"] = type(payload).__name__
-                          if isinstance(payload, dict):
-                              summary["keys"] = list(payload)[:12]
-                              for key in ("marketwatch", "Items", "items"):
-                                  value = payload.get(key)
-                                  if isinstance(value, list):
-                                      summary["row_count"] = len(value)
-                                      break
-                          elif isinstance(payload, list):
-                              summary["row_count"] = len(payload)
-                      except (UnicodeDecodeError, json.JSONDecodeError):
-                          summary["json_root"] = "non-json"
-                      diagnostics.append({"endpoint": name, **summary})
-                  print(f"MARKET_DATA_PROBE {name}: {json.dumps(summary, ensure_ascii=False)}")
-              except (HTTPError, URLError, TimeoutError, OSError) as error:
-                  diagnostics.append({"endpoint": name, "error": f"{type(error).__name__}: {error}"})
-                  print(f"MARKET_DATA_PROBE {name}: ERROR {type(error).__name__}: {error}")
+              item.update({
+                  "status": response.status,
+                  "bytes_read": len(body),
+                  "row_count": len(rows) if isinstance(rows, list) else 0,
+                  "usable_marketwatch": reachable,
+              })
+          except (HTTPError, URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+              item["error"] = f"{type(error).__name__}: {error}"
+          print("MARKET_DATA_PROBE " + json.dumps(item, ensure_ascii=False))
           with open("market_data_probe.json", "w", encoding="utf-8") as file:
-              json.dump(diagnostics, file, ensure_ascii=False, indent=2)
-          with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("any_reachable=" + str(any_reachable).lower() + "\n")
+              json.dump([item], file, ensure_ascii=False, indent=2)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("any_reachable=" + str(reachable).lower() + "\n")
           PY
       - name: Upload market data diagnostics
         if: always() && hashFiles('market_data_probe.json') != ''
@@ -99,24 +99,33 @@ jobs:
         run: echo "Live scan skipped safely; use the documented local Windows preview on a network with access to TSETMC."
       - name: Generate live ordinary-share report without Telegram delivery
         if: steps.market_probe.outputs.any_reachable == 'true'
-        timeout-minutes: 12
+        timeout-minutes: 15
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
-          MAX_SYMBOLS: "200"
-          HISTORY_WORKERS: "12"
-          REQUEST_TIMEOUT_SECONDS: "20"
-          HISTORY_REQUEST_ATTEMPTS: "3"
+          MAX_SYMBOLS: "650"
+          HISTORY_WORKERS: "20"
+          REQUEST_TIMEOUT_SECONDS: "10"
+          HISTORY_REQUEST_ATTEMPTS: "2"
           MARKETWATCH_REQUEST_ATTEMPTS: "3"
         run: python volume_scan.py
       - name: Upload customer preview
-        if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '' || hashFiles('asset_universe_audit.csv') != '')
+        if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '')
         uses: actions/upload-artifact@v4
         with:
           name: bourseai-customer-preview
           path: |
             volume_report.csv
             volume_report.txt
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Upload scan diagnostics (not customer deliverables)
+        if: always() && (hashFiles('asset_universe_audit.csv') != '' || hashFiles('history_failures.csv') != '')
+        uses: actions/upload-artifact@v4
+        with:
+          name: bourseai-scan-diagnostics
+          path: |
             asset_universe_audit.csv
+            history_failures.csv
           if-no-files-found: ignore
           retention-days: 30

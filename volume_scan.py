@@ -21,13 +21,13 @@ MARKET_URL = (
     "&paperTypes%5B8%5D=9&showTraded=true"
     "&withBestLimits=false&hEven=0&RefID=0"
 )
-MAX_SYMBOLS = int(os.environ.get("MAX_SYMBOLS", "200"))
+MAX_SYMBOLS = int(os.environ.get("MAX_SYMBOLS", "650"))
 if MAX_SYMBOLS < 1:
     raise ValueError("MAX_SYMBOLS must be a positive integer")
 HISTORY_DAYS = 25
 AVERAGE_DAYS = 20
 MIN_HISTORY_DAYS = 10
-TOP_RESULTS_PER_CATEGORY = 3
+TOP_RESULTS_PER_CATEGORY = 5
 CATEGORY_SCAN_LIMITS = {
     "common_stock": 100,
     "rights": 20,
@@ -169,13 +169,11 @@ def classify_instrument(row, mapping=None):
 
 
 def selected_asset_categories():
-    """Default the customer MVP to ordinary shares; other verified groups are opt-in."""
-    raw = (__import__("os").environ.get("ASSET_CATEGORIES") or "").strip()
+    """Lock the customer MVP to verified ordinary shares; environment overrides are ignored."""
     config, _ = load_asset_classification()
-    categories = config.get("categories", {})
-    if raw.lower() in ("", "all"):
-        return {"common_stock"} if categories.get("common_stock", {}).get("codes") else set()
-    return {item.strip() for item in raw.split(",") if item.strip()}
+    if config.get("categories", {}).get("common_stock", {}).get("codes"):
+        return {"common_stock"}
+    return set()
 
 
 def is_eligible_company_stock(row):
@@ -313,13 +311,30 @@ def build_report(results, generated_at, scan_metadata=None):
         return "\n".join(lines)
     if scan_metadata:
         lines.append(
+            f"در فهرست زنده بازار {persian_number(scan_metadata.get('listed', scan_metadata['eligible']))} سهم عادی اصلی شناسایی شد؛ "
+            f"{persian_number(scan_metadata['eligible'])} نماد حجم معامله مثبت داشت و "
+            f"{persian_number(scan_metadata.get('no_trade', 0))} نماد بدون معامله بود."
+        )
+        lines.append(
             "پوشش اسکن بازار: "
             f"از {persian_number(scan_metadata['eligible'])} نماد واجد شرایط، "
             f"{persian_number(scan_metadata['selected'])} نماد برای بررسی تاریخچه انتخاب شد؛ "
+            f"{persian_number(scan_metadata.get('ranked', len(results)))} نماد با داده کافی رتبه‌بندی شد؛ "
             f"ظرفیت این اجرا {persian_number(scan_metadata['cap'])} نماد بود."
         )
+        unranked = max(0, scan_metadata['selected'] - scan_metadata.get('ranked', len(results)))
+        if unranked:
+            lines.append(
+                f"نمادهای رتبه‌بندی‌نشده به‌دلیل تاریخچه ناکافی یا خطای دریافت: {persian_number(unranked)} "
+                "(جزئیات در فایل history_failures.csv)."
+            )
         if scan_metadata["selected"] < scan_metadata["eligible"]:
             lines.append("⚠️ این رتبه‌بندی کل بازار نیست؛ بخشی از نمادهای واجد شرایط به‌دلیل محدودیت ظرفیت بررسی نشده‌اند.")
+        excluded_variants = scan_metadata.get("excluded_non_primary", 0)
+        if excluded_variants:
+            lines.append(
+                f"نمادهای فرعی با پسوند عددی که از پایش کنار گذاشته شدند: {persian_number(excluded_variants)}"
+            )
         lines.append("")
     coverage = data_field_coverage(results)
     total = coverage["total"]
@@ -340,7 +355,7 @@ def build_report(results, generated_at, scan_metadata=None):
         lines.append(f"🔹 {category_label} | {to_persian_digits(min(len(items), TOP_RESULTS_PER_CATEGORY))} نماد برتر")
         for item in items[:TOP_RESULTS_PER_CATEGORY]:
             rank += 1
-            lines.append(f"{to_persian_digits(rank)}) {item['symbol']} | امتیاز توجه: {persian_number(item.get('attention_score', 0))}/۱۰۰ | حجم: {persian_number(item['current_volume'])}")
+            lines.append(f"{to_persian_digits(rank)}) {to_persian_digits(item['symbol'])} | امتیاز توجه: {persian_number(item.get('attention_score', 0))}/۱۰۰ | حجم: {persian_number(item['current_volume'])}")
             lines.append(
                 f"   میانگین: {persian_number(item['average_volume_20d'])} | "
                 f"چندبرابر: {persian_number(item['volume_ratio'], 2)}x | "
@@ -370,6 +385,10 @@ def build_report(results, generated_at, scan_metadata=None):
     return "\n".join(lines)
 
 
+class InsufficientHistoryError(ValueError):
+    """Raised when a symbol has too few usable completed sessions to rank."""
+
+
 def scan_one_history(item):
     """Fetch and score one symbol's completed daily history."""
     url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{item['code']}/{HISTORY_DAYS}"
@@ -385,7 +404,9 @@ def scan_one_history(item):
     volumes = [number(row.get("qTotTran5J")) for row in completed]
     average, ratio = calculate_volume_ratio(item["volume"], volumes)
     if ratio is None:
-        return None
+        raise InsufficientHistoryError(
+            f"Need at least {MIN_HISTORY_DAYS} usable completed sessions"
+        )
     return {
         "symbol": item["symbol"], "code": item["code"],
         "asset_category": item.get("asset_category", "common_stock"),
@@ -431,6 +452,16 @@ def save_classification_audit(rows):
                 flow, asset_type, group["count"], " | ".join(group["symbols"])
             ])
     print(f"Asset classification audit saved: {len(groups)} distinct flow/yVal combinations")
+
+
+def save_history_failure_audit(failures, path="history_failures.csv"):
+    """Persist per-symbol history failures so coverage gaps can be diagnosed."""
+    fields = ["symbol", "code", "failure_reason"]
+    with open(path, "w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(failures)
+    print(f"History failure audit saved: {len(failures)} records")
 
 
 
@@ -538,6 +569,12 @@ def get_market_watch_rows(attempts=3):
     )
 
 
+def is_primary_share_symbol(symbol):
+    """Exclude secondary/variant tickers carrying a numeric suffix."""
+    normalized = "".join(str(symbol or "").split())
+    return not normalized[-1:].isdigit()
+
+
 def sort_candidates_by_liquidity(candidates):
     """Use traded value consistently; fall back to volume only when unavailable for all."""
     if any(number(item.get("trade_value")) > 0 for item in candidates):
@@ -586,9 +623,12 @@ def scan_market():
 
     # Fund registry calls are intentionally skipped in the ordinary-share MVP.
     candidates = []
+    primary_share_listing_count = 0
+    no_trade_count = 0
     config, category_mapping = load_asset_classification()
     category_labels = {key: value.get("label_fa", key) for key, value in config.get("categories", {}).items()}
     excluded_instrument_types = 0
+    excluded_non_primary_symbols = 0
     classification_counts = {}
     for row in rows:
         classification = (
@@ -601,20 +641,28 @@ def scan_market():
             excluded_instrument_types += 1
             continue
         code = row.get("insCode") or row.get("inscode")
+        symbol = row.get("lVal18AFC") or row.get("lva") or row.get("lVal30") or row.get("lvc") or str(code or "")
+        if not is_primary_share_symbol(symbol):
+            excluded_non_primary_symbols += 1
+            continue
         volume = market_volume(row)
+        if code:
+            primary_share_listing_count += 1
         if code and volume > 0:
             close_price, price_change_percent, trade_value = market_price_and_value(row)
             candidates.append({
                 "code": str(code),
                 "asset_category": asset_category,
                 "asset_category_label": category_labels.get(asset_category, asset_category),
-                "symbol": row.get("lVal18AFC") or row.get("lva") or row.get("lVal30") or row.get("lvc") or str(code),
+                "symbol": symbol,
                 "volume": volume,
                 "close_price": close_price,
                 "price_change_percent": price_change_percent,
                 "trade_value": trade_value,
                 "today": str(row.get("dEven") or "")
             })
+        elif code:
+            no_trade_count += 1
     eligible_company_count = len(candidates)
     candidates.sort(key=lambda item: item["volume"], reverse=True)
     category_candidate_counts = {
@@ -631,6 +679,7 @@ def scan_market():
         for category in sorted(selected_categories)
     ))
     print(f"Selected asset categories: {', '.join(sorted(selected_categories))}")
+    print(f"Excluded non-primary tickers with numeric suffix: {excluded_non_primary_symbols}")
     print(scan_summary_text(
         len(rows), excluded_instrument_types, eligible_company_count, len(candidates)
     ))
@@ -653,6 +702,7 @@ def scan_market():
 
     results, failed = [], 0
     failure_types = {}
+    failure_records = []
     completed_count = 0
     with ThreadPoolExecutor(max_workers=HISTORY_WORKERS) as executor:
         futures = {executor.submit(scan_one_history, item): item for item in candidates}
@@ -664,9 +714,18 @@ def scan_market():
                     results.append(result)
             except Exception as error:
                 failed += 1
-                reason = type(error).__name__
+                reason = (
+                    "InsufficientHistory"
+                    if isinstance(error, InsufficientHistoryError)
+                    else type(error).__name__
+                )
                 failure_types[reason] = failure_types.get(reason, 0) + 1
-                print(f"History error for {item['symbol']} ({reason}): {str(error)[:160]}")
+                detail = " ".join(str(error).split())[:240]
+                failure_records.append({
+                    "symbol": item["symbol"], "code": item["code"],
+                    "failure_reason": reason if not detail else f"{reason}: {detail}",
+                })
+                print(f"History error for {item['symbol']} ({reason}): {detail[:160]}")
             completed_count += 1
             if completed_count % 10 == 0 or completed_count == len(candidates):
                 print(f"Processed {completed_count}/{len(candidates)}")
@@ -679,12 +738,16 @@ def scan_market():
         print(f"History failure summary: {failed}/{len(candidates)} failed; {summary}")
     else:
         print(f"History failure summary: 0/{len(candidates)} failed")
+    save_history_failure_audit(failure_records)
 
     apply_attention_score(results)
     scan_metadata = {
         "received": len(rows),
         "excluded": excluded_instrument_types,
+        "excluded_non_primary": excluded_non_primary_symbols,
+        "listed": primary_share_listing_count,
         "eligible": eligible_company_count,
+        "no_trade": no_trade_count,
         "selected": len(candidates),
         "ranked": len(results),
         "failed": failed,
@@ -723,6 +786,7 @@ def save_reports(results, generated_at, scan_metadata=None):
         writer.writeheader()
         for item in results:
             row = dict(item)
+            row["symbol"] = to_persian_digits(row.get("symbol", ""))
             flags = row.get("data_quality_flags")
             if isinstance(flags, (list, tuple)):
                 row["data_quality_flags"] = "؛ ".join(str(flag) for flag in flags)

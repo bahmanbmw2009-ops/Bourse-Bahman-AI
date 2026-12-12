@@ -24,7 +24,7 @@ concurrency:
 jobs:
   scan-and-report:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -40,14 +40,12 @@ jobs:
           python -m unittest discover -s tests -v
           python volume_scan.py
       - name: Upload CSV and text reports
-        if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '' || hashFiles('asset_universe_audit.csv') != '' || hashFiles('fixed_income_fund_audit.csv') != '')
+        if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '')
         uses: actions/upload-artifact@v4
         with:
           name: bourseai-daily-preview
           path: |
             volume_report.csv
             volume_report.txt
-            asset_universe_audit.csv
-            fixed_income_fund_audit.csv
           if-no-files-found: ignore
           retention-days: 14
