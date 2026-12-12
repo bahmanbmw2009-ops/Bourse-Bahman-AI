@@ -154,7 +154,7 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
     if baseline_summary is not None:
         lines.extend([
             "",
-            "مبنای مقایسه: همه نامزدهای واجد شرایط در همان مجموعه تاریخیِ بررسی‌شده (حداکثر ۲۰۰ نماد فعلی)، نه کل بازار.",
+            "مبنای مقایسه: همه نامزدهای واجد شرایط در همان تاریخ‌ها و نمادهای دارای تاریخچه؛ این مجموعه نماینده کل بازار نیست.",
             "بازده میانگین مجموعه کامل نامزدها:",
         ])
         for horizon, metrics in sorted(baseline_summary.items()):
