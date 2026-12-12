@@ -50,70 +50,42 @@ jobs:
         run: |
           python -m compileall -q .
           python -m unittest discover -s tests -v
-      - name: Probe market data endpoints (diagnostic only)
+      - name: Probe primary TSETMC endpoint (diagnostic only)
         id: market_probe
         run: |
           python - <<'PY'
           import json
+          import os
           import urllib.request
           from urllib.error import HTTPError, URLError
 
-          endpoints = {
-              "tsetmc_cdn_marketwatch": "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9&showTraded=true&withBestLimits=false&hEven=0&RefID=0",
-              "tse_webgw_cash": "https://webgw.tse.ir/InstrumentProvider/api/v1/MarketWatch/MarketWatchCash/fa",
-              "tsetmc_legacy_excel": "https://old.tsetmc.com/tsev2/excel/MarketWatchPlus.aspx?d=0",
-          }
-          diagnostics = []
-          any_reachable = False
-          for name, url in endpoints.items():
-              request = urllib.request.Request(
-                  url,
-                  headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json, text/plain, */*"},
+          url = "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9&showTraded=true&withBestLimits=false&hEven=0&RefID=0"
+          item = {"endpoint": "tsetmc_cdn_marketwatch"}
+          reachable = False
+          request = urllib.request.Request(
+              url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=12) as response:
+                  body = response.read(2_000_000)
+                  payload = json.loads(body.decode("utf-8-sig"))
+              rows = payload.get("marketwatch") if isinstance(payload, dict) else None
+              reachable = isinstance(rows, list) and bool(rows) and all(
+                  isinstance(row, dict) for row in rows[:5]
               )
-              last_error = None
-              for attempt in range(2):
-                  try:
-                      with urllib.request.urlopen(request, timeout=20) as response:
-                          body = response.read(2_000_000)
-                      last_error = None
-                      break
-                  except (HTTPError, URLError, TimeoutError, OSError) as error:
-                      last_error = error
-              try:
-                  if last_error is not None:
-                      raise last_error
-                  with __import__("contextlib").nullcontext(response) as response:
-                      summary = {
-                          "status": response.status,
-                          "content_type": response.headers.get("Content-Type", ""),
-                          "bytes_read": len(body),
-                      }
-                      try:
-                          payload = json.loads(body.decode("utf-8-sig"))
-                          summary["json_root"] = type(payload).__name__
-                          if isinstance(payload, dict):
-                              summary["keys"] = list(payload)[:12]
-                              marketwatch = payload.get("marketwatch")
-                              if isinstance(marketwatch, list):
-                                  summary["row_count"] = len(marketwatch)
-                                  summary["usable_marketwatch"] = bool(marketwatch) and all(
-                                      isinstance(row, dict) for row in marketwatch[:5]
-                                  )
-                          elif isinstance(payload, list):
-                              summary["row_count"] = len(payload)
-                      except (UnicodeDecodeError, json.JSONDecodeError):
-                          summary["json_root"] = "non-json"
-                      diagnostics.append({"endpoint": name, **summary})
-                      if name == "tsetmc_cdn_marketwatch" and summary.get("usable_marketwatch"):
-                          any_reachable = True
-                  print(f"MARKET_DATA_PROBE {name}: {json.dumps(summary, ensure_ascii=False)}")
-              except (HTTPError, URLError, TimeoutError, OSError) as error:
-                  diagnostics.append({"endpoint": name, "error": f"{type(error).__name__}: {error}"})
-                  print(f"MARKET_DATA_PROBE {name}: ERROR {type(error).__name__}: {error}")
+              item.update({
+                  "status": response.status,
+                  "bytes_read": len(body),
+                  "row_count": len(rows) if isinstance(rows, list) else 0,
+                  "usable_marketwatch": reachable,
+              })
+          except (HTTPError, URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+              item["error"] = f"{type(error).__name__}: {error}"
+          print("MARKET_DATA_PROBE " + json.dumps(item, ensure_ascii=False))
           with open("market_data_probe.json", "w", encoding="utf-8") as file:
-              json.dump(diagnostics, file, ensure_ascii=False, indent=2)
-          with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("any_reachable=" + str(any_reachable).lower() + "\n")
+              json.dump([item], file, ensure_ascii=False, indent=2)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("any_reachable=" + str(reachable).lower() + "\\n")
           PY
       - name: Upload market data diagnostics
         if: always() && hashFiles('market_data_probe.json') != ''
