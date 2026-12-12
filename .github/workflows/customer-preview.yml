@@ -11,6 +11,9 @@ on:
       - 'tests/**'
       - 'requirements.txt'
       - '.github/workflows/customer-preview.yml'
+      - 'README.md'
+      - 'MVP_QUICK_START_FA.md'
+      - 'run_customer_preview.bat'
   push:
     branches:
       - main
@@ -20,6 +23,9 @@ on:
       - 'tests/**'
       - 'requirements.txt'
       - '.github/workflows/customer-preview.yml'
+      - 'README.md'
+      - 'MVP_QUICK_START_FA.md'
+      - 'run_customer_preview.bat'
 
 permissions:
   contents: read
