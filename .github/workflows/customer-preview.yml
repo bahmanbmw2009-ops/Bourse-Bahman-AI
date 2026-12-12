@@ -96,7 +96,7 @@ jobs:
           with open("market_data_probe.json", "w", encoding="utf-8") as file:
               json.dump(diagnostics, file, ensure_ascii=False, indent=2)
           with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("any_reachable=" + str(any_reachable).lower() + "\n")
+              output.write("any_reachable=" + str(any_reachable).lower() + "\\n")
           PY
       - name: Upload market data diagnostics
         if: always() && hashFiles('market_data_probe.json') != ''
@@ -128,6 +128,14 @@ jobs:
           path: |
             volume_report.csv
             volume_report.txt
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Upload scan diagnostics (not customer deliverables)
+        if: always() && (hashFiles('asset_universe_audit.csv') != '' || hashFiles('history_failures.csv') != '')
+        uses: actions/upload-artifact@v4
+        with:
+          name: bourseai-scan-diagnostics
+          path: |
             asset_universe_audit.csv
             history_failures.csv
           if-no-files-found: ignore
