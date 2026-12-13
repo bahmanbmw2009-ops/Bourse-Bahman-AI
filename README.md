@@ -34,7 +34,7 @@ Unknown and unmapped instruments are excluded rather than guessed. The scanner d
 
 ## GitHub Actions
 
-The scheduled workflow runs the ordinary-share scan Saturday through Wednesday at 16:15 Tehran time (12:45 UTC) and stores CSV/TXT artifacts. Telegram delivery is OFF unless the repository variable `BOURSEAI_TELEGRAM_ENABLED` is explicitly set to `true`. To configure delivery, add the bot token as the Actions secret `BOT_TOKEN`; optionally set the repository variable `TELEGRAM_CHAT_ID` (default: `@Bourse_BahmanAI`). Never put the token in source code or chat. Before the first public post, verify the bot is an administrator of the channel and approve the first live send. GitHub may delay scheduled workflows during busy periods.
+The scheduled workflow runs the ordinary-share scan Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). It sends the generated report to Telegram only when the repository variable `BOURSEAI_TELEGRAM_ENABLED` is exactly `true` and the Actions secret `BOT_TOKEN` is configured. The optional repository variable `TELEGRAM_CHAT_ID` defaults to `@Bourse_BahmanAI`. The bot must be an administrator of that channel with permission to post. The scheduled run is the actual delivery test; manual preview and push-triggered test runs do not send Telegram messages. GitHub may delay scheduled workflows during busy periods. Never put the token in source code or chat.
 
 ## Local run
 
@@ -47,7 +47,7 @@ ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false MAX_SYMBOLS=100 HISTORY_WORKER
 
 On Windows, download the repository and double-click `run_customer_preview.bat`. It runs the unit tests, then creates the live ordinary-share report locally with Telegram delivery explicitly disabled. It creates `volume_report.csv`, `volume_report.txt`, `asset_universe_audit.csv`, and `history_failures.csv` in the project folder. The last two are diagnostic files, not customer-facing reports. The local run uses the computer network rather than GitHub-hosted runner egress. Do not enable Telegram delivery for a customer preview.
 
-Automated and customer-preview runs must keep `SEND_TELEGRAM=false`. Telegram delivery is outside the current MVP release process.
+Customer-preview and scan stages keep `SEND_TELEGRAM=false`; the separate scheduled delivery step is gated by `BOURSEAI_TELEGRAM_ENABLED=true` and a valid `BOT_TOKEN` secret.
 ```
 
 Never commit bot tokens or hardcode them in source files.
@@ -81,7 +81,7 @@ Persian customer-facing product introduction, Instagram post/story copy, Telegra
 
 ## Telegram customer post template
 
-A Persian copy-ready daily channel post, including the required coverage disclosure and pre-publication checklist, is available in [`TELEGRAM_POST_TEMPLATE_FA.md`](TELEGRAM_POST_TEMPLATE_FA.md). The template is for manual publication only. The scheduled scan still stores artifacts without sending Telegram messages; do not treat the existing `bot.py` helper as an active delivery workflow.
+A Persian copy-ready daily channel post, including the required coverage disclosure and pre-publication checklist, is available in [`TELEGRAM_POST_TEMPLATE_FA.md`](TELEGRAM_POST_TEMPLATE_FA.md). The template is for manual publication only. The scheduled scan sends to Telegram only when the explicit GitHub Actions variable and bot-token secret are configured; do not infer successful delivery from preview artifacts alone.
 
 
 ## Historical validation results (2026-12-13)
