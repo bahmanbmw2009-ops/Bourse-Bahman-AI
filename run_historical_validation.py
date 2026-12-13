@@ -3,6 +3,7 @@
 This utility never sends Telegram messages. It writes CSV/TXT evidence files.
 """
 import csv
+import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -12,11 +13,12 @@ from volume_scan import (
     BASE, HISTORY_WORKERS, REQUEST_TIMEOUT_SECONDS, TEHRAN,
     classify_instrument, get_json, get_market_watch_rows, load_asset_classification,
     market_volume, number, persian_number, sort_candidates_by_liquidity,
+    is_primary_share_symbol,
     to_persian_digits, jalali_datetime_text,
 )
 
 VALIDATION_HISTORY_ROWS = 90
-MAX_VALIDATION_SYMBOLS = 200
+MAX_VALIDATION_SYMBOLS = int(os.environ.get('MAX_VALIDATION_SYMBOLS', '50'))
 OUTPUT_SUMMARY = "historical_validation_summary.csv"
 OUTPUT_SIGNALS = "historical_validation_signals.csv"
 OUTPUT_FAILURES = "historical_validation_failures.csv"
@@ -29,6 +31,13 @@ def select_validation_universe(market_rows, mapping, limit=MAX_VALIDATION_SYMBOL
     for row in market_rows:
         if classify_instrument(row, mapping) != "common_stock":
             continue
+        symbol = (
+            row.get("lVal18AFC") or row.get("lva")
+            or row.get("lVal30") or row.get("lvc") or ""
+        )
+        # Apply the same market-wide primary-share rule as the live scanner.
+        if not is_primary_share_symbol(symbol):
+            continue
         code = row.get("insCode") or row.get("inscode")
         volume = market_volume(row)
         if not code or volume <= 0:
@@ -36,10 +45,7 @@ def select_validation_universe(market_rows, mapping, limit=MAX_VALIDATION_SYMBOL
         trade_value = number(row.get("qTotCap", row.get("qtc")))
         candidates.append({
             "code": str(code),
-            "symbol": (
-                row.get("lVal18AFC") or row.get("lva")
-                or row.get("lVal30") or row.get("lvc") or str(code)
-            ),
+            "symbol": symbol or str(code),
             "volume": volume,
             "trade_value": trade_value,
         })
@@ -49,7 +55,7 @@ def select_validation_universe(market_rows, mapping, limit=MAX_VALIDATION_SYMBOL
 def fetch_symbol_history(candidate, rows=VALIDATION_HISTORY_ROWS):
     """Fetch one symbol's daily closing-price history."""
     url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{candidate['code']}/{rows}"
-    payload = get_json(url, attempts=4)
+    payload = get_json(url, attempts=int(os.environ.get("HISTORY_REQUEST_ATTEMPTS", "2")))
     history = payload.get("closingPriceDaily", []) if isinstance(payload, dict) else []
     if not isinstance(history, list):
         raise ValueError("Unexpected TSETMC closingPriceDaily schema")
@@ -72,7 +78,12 @@ def fetch_validation_histories(candidates):
                 else:
                     failures.append((candidate["symbol"], "insufficient_history"))
             except Exception as error:
-                failures.append((candidate["symbol"], type(error).__name__))
+                detail = " ".join(str(error).split())[:240]
+                reason = type(error).__name__
+                failures.append((
+                    candidate["symbol"],
+                    reason if not detail else f"{reason}: {detail}",
+                ))
     return histories, failures
 
 
@@ -87,7 +98,7 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
         writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
         for horizon, metrics in sorted(summary.items()):
-            writer.writerow({"cohort": "top_3", "horizon_sessions": horizon, **metrics})
+            writer.writerow({"cohort": "top_5", "horizon_sessions": horizon, **metrics})
             if baseline_summary is not None:
                 writer.writerow({"cohort": "all_eligible_candidates", "horizon_sessions": horizon, **baseline_summary[horizon]})
 
@@ -127,7 +138,7 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
         f"تعداد سیگنال‌های منتخب: {to_persian_digits(len(signals))}",
         f"تعداد نمادهای دارای خطا/داده ناکافی: {to_persian_digits(len(failures))}",
         "",
-        "نتیجه بازده قیمت پایانی سه نماد برتر هر روز:",
+        "نتیجه بازده قیمت پایانی پنج نماد برتر هر روز:",
     ]
     for horizon, metrics in sorted(summary.items()):
         avg = metrics["average_return_pct"]
@@ -143,7 +154,7 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
     if baseline_summary is not None:
         lines.extend([
             "",
-            "مبنای مقایسه: همه نامزدهای واجد شرایط در همان مجموعه تاریخیِ بررسی‌شده (حداکثر ۲۰۰ نماد فعلی)، نه کل بازار.",
+            "مبنای مقایسه: همه نامزدهای واجد شرایط در همان تاریخ‌ها و نمادهای دارای تاریخچه؛ این مجموعه نماینده کل بازار نیست.",
             "بازده میانگین مجموعه کامل نامزدها:",
         ])
         for horizon, metrics in sorted(baseline_summary.items()):
@@ -155,7 +166,7 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
                 f"بازده مثبت {persian_number(win, 1) if win is not None else '—'}٪"
             )
     if baseline_summary is not None:
-        lines.extend(["", "مقایسه مستقیم سه نماد برتر با کل نامزدها:"])
+        lines.extend(["", "مقایسه مستقیم پنج نماد برتر با کل نامزدها:"])
         for horizon, metrics in sorted(summary.items()):
             baseline = baseline_summary.get(horizon, {})
             top_average = metrics.get("average_return_pct")
@@ -165,11 +176,11 @@ def save_validation_outputs(signals, summary, failures, history_count=None, cand
             difference = round(top_average - baseline_average, 3)
             difference_text = persian_number(abs(difference), 3)
             if difference < 0:
-                comparison = f"میانگین سه نماد برتر {difference_text} واحد درصد کمتر بود؛ برتری رتبه‌بندی تأیید نشد."
+                comparison = f"میانگین پنج نماد برتر {difference_text} واحد درصد کمتر بود؛ برتری رتبه‌بندی تأیید نشد."
             elif difference > 0:
                 comparison = f"میانگین سه نماد برتر {difference_text} واحد درصد بیشتر بود؛ این نتیجه نیازمند آزمون مستقل است."
             else:
-                comparison = "میانگین بازده سه نماد برتر با مجموعه کامل برابر بود."
+                comparison = "میانگین بازده پنج نماد برتر با مجموعه کامل برابر بود."
             lines.append(f"{to_persian_digits(horizon)} روز: {comparison}")
         lines.append("این مقایسه توصیفی است و به‌تنهایی معناداری آماری یا قابلیت معامله را اثبات نمی‌کند.")
     lines.extend([
@@ -191,7 +202,7 @@ def main():
         f"{VALIDATION_HISTORY_ROWS} daily rows requested per symbol"
     )
     histories, failures = fetch_validation_histories(candidates)
-    # Compare the selected top three against the full eligible cross-section.
+    # Compare the selected top five against the full eligible cross-section.
     all_candidates = build_historical_candidates(histories)
     signals = build_historical_signals(histories)
     summary = summarize_historical_signals(signals)

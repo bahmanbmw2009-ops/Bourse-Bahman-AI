@@ -11,7 +11,7 @@ from volume_scan import number
 HISTORY_WINDOW = 20
 MIN_HISTORY = 10
 HORIZONS = (1, 3, 5)
-TOP_N = 3
+TOP_N = 5
 
 
 def _date_key(row):
@@ -112,7 +112,7 @@ def build_historical_candidates(history_by_symbol):
 
 
 def build_historical_signals(history_by_symbol):
-    """Return the top three ranked candidates for each session."""
+    """Return the top five ranked candidates for each session."""
     candidates = build_historical_candidates(history_by_symbol)
     selected = []
     daily_counts = {}

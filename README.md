@@ -7,13 +7,13 @@ Automated Iranian stock-market screening using public TSETMC market data and Tel
 - Reads the live TSETMC MarketWatch universe.
 - MVP scope: screens TSE and FaraBourse ordinary shares only, using the verified `flow:yVal` pairs in `asset_classification.json`.
 - Rights, gold funds, and investment funds remain mapped in the codebase for phased rollout, but are excluded from the customer MVP by default.
-- Screens up to 200 eligible ordinary shares per run, subject to available market data.
-- The Telegram MVP report ranks up to three leading ordinary-share candidates.
+- Live MVP historical-ranking capacity: up to 650 liquid ordinary shares per run; the live MarketWatch universe is inspected to identify eligible primary shares, subject to available market data and sufficient historical coverage.
+- The MVP report ranks up to five leading ordinary-share candidates.
 - Compares current-session volume with up to 20 completed previous sessions and requires at least 10 usable historical sessions.
 - Ranks unusual-volume candidates with a transparent 0–100 attention score: 70% normalized relative-volume expansion (capped at 10x) and 30% traded-value percentile within the successfully ranked scan. Missing traded value receives a neutral liquidity component rather than being treated as zero. The score is a screening aid, not a recommendation. Reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
 - Validates Telegram message length before network delivery and rejects messages longer than Telegram's 4,096-character `sendMessage` limit with a clear local error.
 - Validates the generated customer CSV/TXT artifacts before delivery: required columns, row-count consistency, ordinary-share-only scope, consistent Jalali timestamp, non-empty report, and Telegram message-length compatibility. The release gate also blocks delivery when no ordinary-share candidate has enough valid historical data to be ranked.
-- Sends up to three top-ranked ordinary-share candidates to Telegram and saves CSV/TXT reports plus a TSETMC classification audit. The CSV stores data-quality flags as readable Persian text rather than a Python list representation. Missing closing price and traded value are explicitly flagged in the report and CSV; extreme volume ratios remain visible with a separate warning rather than being silently removed. The Telegram report also discloses field-coverage counts for closing price, price change, and traded value across the ranked candidates.
+- The report displays up to five top-ranked ordinary-share candidates and saves CSV/TXT reports plus a TSETMC classification audit. The CSV stores data-quality flags as readable Persian text rather than a Python list representation. Missing closing price and traded value are explicitly flagged in the report and CSV; extreme volume ratios remain visible with a separate warning rather than being silently removed. The Telegram report also discloses field-coverage counts for closing price, price change, and traded value across the ranked candidates.
 - Formats report numbers in Persian digits and timestamps in the Solar Hijri calendar.
 
 The volume ratio is today's traded volume divided by the average volume of prior completed sessions. A 2.0x ratio means today's volume is twice its historical average. This is a screening report, not a buy/sell signal.
@@ -45,7 +45,7 @@ python -m unittest discover -s tests -v
 ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false python volume_scan.py
 ```
 
-On Windows, download the repository and double-click `run_customer_preview.bat`. It runs the unit tests, then creates the live ordinary-share report locally with Telegram delivery explicitly disabled. It creates `volume_report.csv`, `volume_report.txt`, and `asset_universe_audit.csv` in the project folder. The local run uses the computer network rather than GitHub-hosted runner egress. Do not enable Telegram delivery for a customer preview.
+On Windows, download the repository and double-click `run_customer_preview.bat`. It runs the unit tests, then creates the live ordinary-share report locally with Telegram delivery explicitly disabled. It creates `volume_report.csv`, `volume_report.txt`, `asset_universe_audit.csv`, and `history_failures.csv` in the project folder. The last two are diagnostic files, not customer-facing reports. The local run uses the computer network rather than GitHub-hosted runner egress. Do not enable Telegram delivery for a customer preview.
 
 Automated and customer-preview runs must keep `SEND_TELEGRAM=false`. Telegram delivery is outside the current MVP release process.
 ```
@@ -56,7 +56,7 @@ Never commit bot tokens or hardcode them in source files.
 
 The scanner depends on the public TSETMC API and its response schema, which may change or be temporarily unavailable. Unit tests validate classification and calculation logic, but do not replace live-data validation.
 
-The historical screening universe is capped at 200 eligible instruments prioritized by traded value where available, with volume as a fallback only when traded value is unavailable for the whole candidate set. Lower-liquidity instruments may be missed even if their relative volume increase is high. The attention score is relative to the screened results and does not account for free float, market capitalization, order-book depth, price trend quality, or trading restrictions.
+The MVP reads the full live MarketWatch response to identify primary ordinary shares, counts those with and without positive trading volume, then fetches historical data for up to 650 eligible candidates prioritized by traded value. The report explicitly distinguishes the live listed universe, actively traded candidates, history-selected candidates, and successfully ranked symbols. This is subject to endpoint availability and sufficient history; it is not a claim that every eligible symbol always receives a successful historical-volume calculation. The attention score's liquidity percentile is relative only to successfully ranked symbols, not the entire market. Results are a screened shortlist rather than a complete-market investment ranking. The separate historical-validation utility currently evaluates a 50-symbol sample. Any symbol without enough usable history or a successful data fetch is reported as unranked rather than silently treated as covered. The attention score is relative to the screened results and does not account for free float, market capitalization, order-book depth, price trend quality, or trading restrictions.
 
 
 ## Historical ranking validation
@@ -67,9 +67,23 @@ Run a separate historical evaluation (does not send Telegram messages):
 python run_historical_validation.py
 ```
 
-The utility requests up to 90 daily observations for the 200 most liquid currently listed ordinary shares, ranks the top three symbols per historical session using the same 70/30 volume/liquidity score, and reports subsequent 1-, 3-, and 5-session closing-price returns. It writes `historical_validation_summary.csv`, `historical_validation_signals.csv`, `historical_validation_failures.csv` (symbol-level fetch/coverage failures), and `historical_validation_report.txt` with candidate/history coverage counts. Results have current-universe survivorship bias and exclude transaction costs, price limits, suspensions, queues, and slippage; they must not be interpreted as executable strategy returns.
+The utility requests up to 90 daily observations for a sample of up to 50 currently listed ordinary shares prioritized by liquidity, ranks the top five symbols per historical session using the same 70/30 volume/liquidity score, and reports subsequent 1-, 3-, and 5-session closing-price returns. It writes `historical_validation_summary.csv`, `historical_validation_signals.csv`, `historical_validation_failures.csv` (symbol-level fetch/coverage failures), and `historical_validation_report.txt` with candidate/history coverage counts. Results have current-universe survivorship bias and exclude transaction costs, price limits, suspensions, queues, and slippage; they must not be interpreted as executable strategy returns.
 
 
 ## Customer preview (live data, no Telegram message)
 
 To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, probes market-data endpoint reachability, and only starts a live scan if at least one endpoint responds. When GitHub-hosted runners cannot reach the Iranian market-data endpoints, it safely skips the scan and uploads diagnostics. In that case, use the local Windows preview instructions above on a network that can access TSETMC. The scheduled workflow also keeps Telegram delivery disabled and stores artifacts only.
+
+
+## Customer launch copy
+
+Persian customer-facing product introduction, Instagram post/story copy, Telegram channel description, FAQ, and a truthful MVP status statement are available in [`CUSTOMER_LAUNCH_COPY_FA.md`](CUSTOMER_LAUNCH_COPY_FA.md). The copy explicitly avoids unverified performance or profitability claims.
+
+## Telegram customer post template
+
+A Persian copy-ready daily channel post, including the required coverage disclosure and pre-publication checklist, is available in [`TELEGRAM_POST_TEMPLATE_FA.md`](TELEGRAM_POST_TEMPLATE_FA.md). The template is for manual publication only. The scheduled scan still stores artifacts without sending Telegram messages; do not treat the existing `bot.py` helper as an active delivery workflow.
+
+
+## Historical validation results (2026-12-13)
+
+A historical sample test covered 47 of 50 selected ordinary shares and produced 375 top-five signal observations. Their average subsequent close-to-close returns were +0.64% after 1 session, +1.85% after 3 sessions, and +2.90% after 5 sessions. However, the full eligible-candidate comparison returned +0.67%, +2.08%, and +3.45% at the same horizons. In this sample, the top-five ranking did **not** outperform the broader eligible-candidate set. This is descriptive, has current-universe survivorship bias, and excludes fees, price limits, suspensions, queues, and slippage. Therefore BourseAI must be presented as an unusual-volume monitoring/screening product, not as a proven predictive strategy or a source of buy/sell signals. Repeat validation on larger, out-of-sample periods before making any performance claim.

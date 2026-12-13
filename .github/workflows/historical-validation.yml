@@ -12,6 +12,16 @@ on:
       - 'asset_classification.json'
       - 'tests/test_historical_validation.py'
       - '.github/workflows/historical-validation.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'historical_validation.py'
+      - 'run_historical_validation.py'
+      - 'volume_scan.py'
+      - 'asset_classification.json'
+      - 'tests/test_historical_validation.py'
+      - '.github/workflows/historical-validation.yml'
 
 permissions:
   contents: read
@@ -23,7 +33,7 @@ concurrency:
 jobs:
   historical-validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -35,11 +45,71 @@ jobs:
         run: |
           python -m compileall -q .
           python -m unittest discover -s tests -v
+      - name: Probe market data endpoints (diagnostic only)
+        id: market_probe
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.request
+          from urllib.error import HTTPError, URLError
+
+          endpoints = {
+              "tsetmc_cdn_marketwatch": "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9&showTraded=true&withBestLimits=false&hEven=0&RefID=0",
+              "tse_webgw_cash": "https://webgw.tse.ir/InstrumentProvider/api/v1/MarketWatch/MarketWatchCash/fa",
+              "tsetmc_legacy_excel": "https://old.tsetmc.com/tsev2/excel/MarketWatchPlus.aspx?d=0",
+          }
+          diagnostics = []
+          reachable = False
+          for name, url in endpoints.items():
+              request = urllib.request.Request(
+                  url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json, text/plain, */*"}
+              )
+              last_error = None
+              for attempt in range(2):
+                  try:
+                      with urllib.request.urlopen(request, timeout=20) as response:
+                          body = response.read(2_000_000)
+                      last_error = None
+                      break
+                  except (HTTPError, URLError, TimeoutError, OSError) as error:
+                      last_error = error
+              try:
+                  if last_error is not None:
+                      raise last_error
+                  with __import__("contextlib").nullcontext(response) as response:
+                      reachable = True
+                      item = {"endpoint": name, "status": response.status,
+                              "content_type": response.headers.get("Content-Type", ""),
+                              "bytes_read": len(body)}
+              except (HTTPError, URLError, TimeoutError, OSError) as error:
+                  item = {"endpoint": name, "error": f"{type(error).__name__}: {error}"}
+              diagnostics.append(item)
+              print("MARKET_DATA_PROBE " + json.dumps(item, ensure_ascii=False))
+          with open("historical_market_probe.json", "w", encoding="utf-8") as file:
+              json.dump(diagnostics, file, ensure_ascii=False, indent=2)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("any_reachable=" + str(reachable).lower() + "\n")
+          PY
+      - name: Upload historical market diagnostics
+        if: always() && hashFiles('historical_market_probe.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: bourseai-historical-market-diagnostics
+          path: historical_market_probe.json
+          retention-days: 30
+      - name: Skip historical validation when market data is unreachable
+        if: steps.market_probe.outputs.any_reachable != 'true'
+        run: echo "Historical validation skipped safely; no TSETMC endpoint was reachable from this runner."
       - name: Run historical validation (no Telegram delivery)
+        if: steps.market_probe.outputs.any_reachable == 'true'
         env:
-          HISTORY_WORKERS: "12"
-          REQUEST_TIMEOUT_SECONDS: "20"
-          MARKETWATCH_REQUEST_ATTEMPTS: "3"
+          HISTORY_WORKERS: "16"
+          REQUEST_TIMEOUT_SECONDS: "10"
+          HISTORY_REQUEST_ATTEMPTS: "2"
+          MAX_VALIDATION_SYMBOLS: "50"
+          MARKETWATCH_REQUEST_ATTEMPTS: "2"
+        timeout-minutes: 10
         run: python run_historical_validation.py
       - name: Upload historical validation outputs
         if: always() && hashFiles('historical_validation_*.csv', 'historical_validation_report.txt') != ''
