@@ -42,7 +42,7 @@ Python 3.12 is recommended.
 
 ```bash
 python -m unittest discover -s tests -v
-ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false python volume_scan.py
+ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false MAX_SYMBOLS=100 HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=10 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
 ```
 
 On Windows, download the repository and double-click `run_customer_preview.bat`. It runs the unit tests, then creates the live ordinary-share report locally with Telegram delivery explicitly disabled. It creates `volume_report.csv`, `volume_report.txt`, `asset_universe_audit.csv`, and `history_failures.csv` in the project folder. The last two are diagnostic files, not customer-facing reports. The local run uses the computer network rather than GitHub-hosted runner egress. Do not enable Telegram delivery for a customer preview.
