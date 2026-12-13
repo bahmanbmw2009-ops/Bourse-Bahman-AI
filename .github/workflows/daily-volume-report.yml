@@ -1,4 +1,4 @@
-name: Daily BourseAI Report (No Telegram)
+name: Daily BourseAI Report (Telegram gated)
 
 on:
   workflow_dispatch:
@@ -39,6 +39,25 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
           python volume_scan.py
+      - name: Deliver scheduled report to Telegram
+        if: success() && github.event_name == 'schedule' && vars.BOURSEAI_TELEGRAM_ENABLED == 'true'
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from bot import send_message
+
+          report_path = Path("volume_report.txt")
+          if not report_path.is_file():
+              raise SystemExit("Validated daily report is missing; Telegram delivery cancelled.")
+          report = report_path.read_text(encoding="utf-8").strip()
+          if not report:
+              raise SystemExit("Daily report is empty; Telegram delivery cancelled.")
+          result = send_message(report)
+          print("Telegram delivery accepted:", result.get("ok", False))
+          PY
       - name: Upload CSV and text reports
         if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '')
         uses: actions/upload-artifact@v4
