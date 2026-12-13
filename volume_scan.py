@@ -21,7 +21,7 @@ MARKET_URL = (
     "&paperTypes%5B8%5D=9&showTraded=true"
     "&withBestLimits=false&hEven=0&RefID=0"
 )
-MAX_SYMBOLS = int(os.environ.get("MAX_SYMBOLS", "100"))
+MAX_SYMBOLS = int(os.environ.get("MAX_SYMBOLS", "650"))
 if MAX_SYMBOLS < 1:
     raise ValueError("MAX_SYMBOLS must be a positive integer")
 HISTORY_DAYS = 25
@@ -34,13 +34,13 @@ CATEGORY_SCAN_LIMITS = {
     "gold_fund": 40,
     "investment_fund": 40,
 }
-HISTORY_WORKERS = int(os.environ.get("HISTORY_WORKERS", "10"))
+HISTORY_WORKERS = int(os.environ.get("HISTORY_WORKERS", "5"))
 if HISTORY_WORKERS < 1 or HISTORY_WORKERS > 20:
     raise ValueError("HISTORY_WORKERS must be between 1 and 20")
-REQUEST_TIMEOUT_SECONDS = int(os.environ.get("REQUEST_TIMEOUT_SECONDS", "10"))
+REQUEST_TIMEOUT_SECONDS = int(os.environ.get("REQUEST_TIMEOUT_SECONDS", "20"))
 if REQUEST_TIMEOUT_SECONDS < 1 or REQUEST_TIMEOUT_SECONDS > 60:
     raise ValueError("REQUEST_TIMEOUT_SECONDS must be between 1 and 60")
-HISTORY_REQUEST_ATTEMPTS = int(os.environ.get("HISTORY_REQUEST_ATTEMPTS", "2"))
+HISTORY_REQUEST_ATTEMPTS = int(os.environ.get("HISTORY_REQUEST_ATTEMPTS", "4"))
 if HISTORY_REQUEST_ATTEMPTS < 1 or HISTORY_REQUEST_ATTEMPTS > 6:
     raise ValueError("HISTORY_REQUEST_ATTEMPTS must be between 1 and 6")
 TEHRAN = ZoneInfo("Asia/Tehran")
