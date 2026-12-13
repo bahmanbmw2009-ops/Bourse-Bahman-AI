@@ -274,8 +274,8 @@ class VolumeScannerTests(unittest.TestCase):
         ranked = apply_attention_score(results)
         lowest = next(item for item in ranked if item["symbol"] == "الف")
         highest = next(item for item in ranked if item["symbol"] == "ه")
-        self.assertIn("ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده", lowest["data_quality_flags"])
-        self.assertNotIn("ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده", highest.get("data_quality_flags", []))
+        self.assertIn("ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده", lowest["liquidity_review_flags"])
+        self.assertNotIn("ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده", highest.get("liquidity_review_flags", []))
         self.assertEqual(len(ranked), 5)
 
     def test_equal_traded_values_receive_neutral_liquidity_percentile(self):
@@ -654,6 +654,7 @@ class VolumeScannerTests(unittest.TestCase):
             "average_volume_20d": 100, "volume_ratio": 2.0,
             "volume_increase_percent": 100.0,
             "data_quality_flags": ["قیمت پایانی ناموجود", "ارزش معاملات ناموجود"],
+            "liquidity_review_flags": ["ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده"],
         }
         generated = datetime(2026, 12, 6, 16, 15, tzinfo=ZoneInfo("Asia/Tehran"))
         with tempfile.TemporaryDirectory() as directory:
@@ -668,6 +669,10 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(
             rows[0]["data_quality_flags"],
             "قیمت پایانی ناموجود؛ ارزش معاملات ناموجود",
+        )
+        self.assertEqual(
+            rows[0]["liquidity_review_flags"],
+            "ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده",
         )
 
     def test_grouped_report_uses_real_line_breaks(self):
