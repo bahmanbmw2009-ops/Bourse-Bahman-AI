@@ -36,6 +36,7 @@ jobs:
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
+          MAX_SYMBOLS: "100"
         run: |
           python -m unittest discover -s tests -v
           python volume_scan.py
