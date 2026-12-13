@@ -352,7 +352,7 @@ def build_report(results, generated_at, scan_metadata=None):
     rank = 0
     for category, items in categories.items():
         category_label = items[0].get("asset_category_label") or category
-        lines.append(f"🔹 {category_label} | {to_persian_digits(min(len(items), TOP_RESULTS_PER_CATEGORY))} نماد برتر")
+        lines.append(f"🔹 {category_label} | {to_persian_digits(min(len(items), TOP_RESULTS_PER_CATEGORY))} نماد برتر در بین نمادهای بررسی‌شده")
         for item in items[:TOP_RESULTS_PER_CATEGORY]:
             rank += 1
             lines.append(f"{to_persian_digits(rank)}) {to_persian_digits(item['symbol'])} | امتیاز توجه: {persian_number(item.get('attention_score', 0))}/۱۰۰ | حجم: {persian_number(item['current_volume'])}")
