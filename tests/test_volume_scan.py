@@ -491,8 +491,8 @@ class VolumeScannerTests(unittest.TestCase):
             }],
             datetime(2026, 12, 1, tzinfo=ZoneInfo("Asia/Tehran")),
         )
-        self.assertIn("کنترل داده: قیمت پایانی ناموجود", report)
-        self.assertIn("کنترل داده: ارزش معاملات ناموجود", report)
+        self.assertIn("کنترل کیفیت داده: قیمت پایانی ناموجود", report)
+        self.assertIn("کنترل کیفیت داده: ارزش معاملات ناموجود", report)
 
     def test_report_shows_market_data_coverage(self):
         report = build_report(
