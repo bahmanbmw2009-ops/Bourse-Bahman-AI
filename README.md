@@ -75,6 +75,11 @@ The utility requests up to 90 daily observations for a sample of up to 50 curren
 To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, probes market-data endpoint reachability, and only starts a live scan if at least one endpoint responds. When GitHub-hosted runners cannot reach the Iranian market-data endpoints, it safely skips the scan and uploads diagnostics. In that case, use the local Windows preview instructions above on a network that can access TSETMC. The scheduled workflow also keeps Telegram delivery disabled and stores artifacts only.
 
 
+## Telegram customer post template
+
+A Persian copy-ready daily channel post, including the required coverage disclosure and pre-publication checklist, is available in [`TELEGRAM_POST_TEMPLATE_FA.md`](TELEGRAM_POST_TEMPLATE_FA.md). The template is for manual publication only. The scheduled scan still stores artifacts without sending Telegram messages; do not treat the existing `bot.py` helper as an active delivery workflow.
+
+
 ## Historical validation results (2026-12-13)
 
 A historical sample test covered 47 of 50 selected ordinary shares and produced 375 top-five signal observations. Their average subsequent close-to-close returns were +0.64% after 1 session, +1.85% after 3 sessions, and +2.90% after 5 sessions. However, the full eligible-candidate comparison returned +0.67%, +2.08%, and +3.45% at the same horizons. In this sample, the top-five ranking did **not** outperform the broader eligible-candidate set. This is descriptive, has current-universe survivorship bias, and excludes fees, price limits, suspensions, queues, and slippage. Therefore BourseAI must be presented as an unusual-volume monitoring/screening product, not as a proven predictive strategy or a source of buy/sell signals. Repeat validation on larger, out-of-sample periods before making any performance claim.
