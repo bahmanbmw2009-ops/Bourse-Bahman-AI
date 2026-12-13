@@ -290,7 +290,7 @@ def apply_attention_score(results):
         item["attention_score"] = round(70 * volume_component + 30 * liquidity_percentile / 100)
         # Relative liquidity warning: do not discard a candidate solely for low turnover.
         if value > 0 and len(valued) >= 5 and liquidity_percentile < 20:
-            flags = item.setdefault("data_quality_flags", [])
+            flags = item.setdefault("liquidity_review_flags", [])
             warning = "ارزش معاملات در ۲۰٪ پایین نمادهای بررسی‌شده"
             if warning not in flags:
                 flags.append(warning)
@@ -380,7 +380,9 @@ def build_report(results, generated_at, scan_metadata=None):
             if flag != "عادی":
                 lines.append(f"   ⚠️ برچسب حجم: {flag}")
             for data_flag in item.get("data_quality_flags", []):
-                lines.append(f"   ⚠️ کنترل داده: {data_flag}")
+                lines.append(f"   ⚠️ کنترل کیفیت داده: {data_flag}")
+            for liquidity_flag in item.get("liquidity_review_flags", []):
+                lines.append(f"   ⚠️ توجه به نقدشوندگی: {liquidity_flag}")
     lines.extend(["", "⚠️ این گزارش صرفاً غربالگری حجم است، نه سیگنال خرید یا فروش."])
     return "\n".join(lines)
 
@@ -779,7 +781,7 @@ def save_reports(results, generated_at, scan_metadata=None):
     fields = [
         "symbol", "code", "asset_category", "asset_category_label", "current_volume", "average_volume_20d",
         "volume_ratio", "volume_increase_percent", "attention_score", "liquidity_percentile", "close_price",
-        "price_change_percent", "trade_value", "quality_flag", "data_quality_flags", "generated_at_jalali"
+        "price_change_percent", "trade_value", "quality_flag", "data_quality_flags", "liquidity_review_flags", "generated_at_jalali"
     ]
     with open("volume_report.csv", "w", newline="", encoding="utf-8-sig") as file:
         writer = csv.DictWriter(file, fieldnames=fields)
@@ -792,6 +794,11 @@ def save_reports(results, generated_at, scan_metadata=None):
                 row["data_quality_flags"] = "؛ ".join(str(flag) for flag in flags)
             elif flags is None:
                 row["data_quality_flags"] = ""
+            liquidity_flags = row.get("liquidity_review_flags")
+            if isinstance(liquidity_flags, (list, tuple)):
+                row["liquidity_review_flags"] = "؛ ".join(str(flag) for flag in liquidity_flags)
+            elif liquidity_flags is None:
+                row["liquidity_review_flags"] = ""
             row["generated_at_jalali"] = jalali_datetime_text(generated_at)
             writer.writerow(row)
     with open("volume_report.txt", "w", encoding="utf-8") as file:
@@ -840,6 +847,10 @@ def validate_report_artifacts(results, generated_at, csv_path="volume_report.csv
         raise RuntimeError("Customer TXT report is empty")
     if len(report_text.rstrip("\n")) > 4096:
         raise RuntimeError("Customer TXT report exceeds Telegram's 4096-character message limit")
+    if expected_date not in report_text:
+        raise RuntimeError("Customer TXT report timestamp does not match this scan")
+    if "غربالگری حجم است، نه سیگنال خرید یا فروش" not in report_text:
+        raise RuntimeError("Customer TXT report is missing the non-advice disclaimer")
     return {
         "csv_rows": len(rows),
         "report_characters": len(report_text.rstrip("\n")),
