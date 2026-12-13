@@ -34,7 +34,7 @@ Unknown and unmapped instruments are excluded rather than guessed. The scanner d
 
 ## GitHub Actions
 
-The scheduled workflow runs the ordinary-share scan and stores report artifacts only. Telegram delivery is disabled in all automated workflows; no bot credentials are needed. The schedule is Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). GitHub may delay scheduled workflows during busy periods.
+The scheduled workflow runs the ordinary-share scan Saturday through Wednesday at 16:15 Tehran time (12:45 UTC) and stores CSV/TXT artifacts. Telegram delivery is OFF unless the repository variable `BOURSEAI_TELEGRAM_ENABLED` is explicitly set to `true`. To configure delivery, add the bot token as the Actions secret `BOT_TOKEN`; optionally set the repository variable `TELEGRAM_CHAT_ID` (default: `@Bourse_BahmanAI`). Never put the token in source code or chat. Before the first public post, verify the bot is an administrator of the channel and approve the first live send. GitHub may delay scheduled workflows during busy periods.
 
 ## Local run
 
