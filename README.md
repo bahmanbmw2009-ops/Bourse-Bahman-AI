@@ -75,6 +75,10 @@ The utility requests up to 90 daily observations for a sample of up to 50 curren
 To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, probes market-data endpoint reachability, and only starts a live scan if at least one endpoint responds. When GitHub-hosted runners cannot reach the Iranian market-data endpoints, it safely skips the scan and uploads diagnostics. In that case, use the local Windows preview instructions above on a network that can access TSETMC. The scheduled workflow also keeps Telegram delivery disabled and stores artifacts only.
 
 
+## Customer launch copy
+
+Persian customer-facing product introduction, Instagram post/story copy, Telegram channel description, FAQ, and a truthful MVP status statement are available in [`CUSTOMER_LAUNCH_COPY_FA.md`](CUSTOMER_LAUNCH_COPY_FA.md). The copy explicitly avoids unverified performance or profitability claims.
+
 ## Telegram customer post template
 
 A Persian copy-ready daily channel post, including the required coverage disclosure and pre-publication checklist, is available in [`TELEGRAM_POST_TEMPLATE_FA.md`](TELEGRAM_POST_TEMPLATE_FA.md). The template is for manual publication only. The scheduled scan still stores artifacts without sending Telegram messages; do not treat the existing `bot.py` helper as an active delivery workflow.
