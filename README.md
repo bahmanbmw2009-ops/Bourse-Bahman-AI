@@ -72,8 +72,12 @@ The utility requests up to 90 daily observations for a sample of up to 50 curren
 
 ## Customer preview (live data, no Telegram message)
 
-To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, probes market-data endpoint reachability, and only starts a live scan if at least one endpoint responds. When GitHub-hosted runners cannot reach the Iranian market-data endpoints, it safely skips the scan and uploads diagnostics. In that case, use the local Windows preview instructions above on a network that can access TSETMC. The scheduled workflow also keeps Telegram delivery disabled and stores artifacts only.
+To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, probes market-data endpoint reachability, and only starts a live scan if at least one endpoint responds. When GitHub-hosted runners cannot reach the Iranian market-data endpoints, it safely skips the scan and uploads diagnostics. In that case, use the local Windows preview instructions above on a network that can access TSETMC. The separate scheduled workflow can deliver the validated report to Telegram when `BOURSEAI_TELEGRAM_ENABLED=true` and `BOT_TOKEN` is configured; the customer-preview workflow and local Windows preview always keep Telegram delivery disabled.
 
+
+## Start here
+
+The Persian [`START_HERE_FA.md`](START_HERE_FA.md) guide explains the MVP, its current coverage limits, the sample run, and what a customer receives.
 
 ## Customer launch copy
 
@@ -81,7 +85,7 @@ Persian customer-facing product introduction, Instagram post/story copy, Telegra
 
 ## Telegram customer post template
 
-A Persian copy-ready daily channel post, including the required coverage disclosure and pre-publication checklist, is available in [`TELEGRAM_POST_TEMPLATE_FA.md`](TELEGRAM_POST_TEMPLATE_FA.md). The template is for manual publication only. The scheduled scan sends to Telegram only when the explicit GitHub Actions variable and bot-token secret are configured; do not infer successful delivery from preview artifacts alone.
+A Persian copy-ready daily channel post, including the required coverage disclosure and pre-publication checklist, is available in [`TELEGRAM_POST_TEMPLATE_FA.md`](TELEGRAM_POST_TEMPLATE_FA.md). The template documents the report format and manual fallback. The scheduled workflow sends automatically only when the explicit GitHub Actions variable and bot-token secret are configured; do not infer successful delivery from preview artifacts alone. Confirm delivery from the scheduled run's `Deliver scheduled report to Telegram` step.
 
 
 ## Historical validation results (2026-12-13)
