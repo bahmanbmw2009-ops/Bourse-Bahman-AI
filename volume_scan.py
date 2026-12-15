@@ -344,7 +344,7 @@ def build_report(results, generated_at, scan_metadata=None):
         f"تغییر قیمت {persian_number(coverage['price_change_percent'])}/{persian_number(total)} | "
         f"ارزش معاملات {persian_number(coverage['trade_value'])}/{persian_number(total)}"
     )
-    lines.append("امتیاز توجه: ۷۰٪ افزایش حجم + ۳۰٪ رتبه ارزش معاملات در بین نمادهای بررسی‌شده")
+    lines.append("امتیاز توجه: ۷۰٪ بر اساس نسبت حجم امروز به میانگین گذشته + ۳۰٪ بر اساس رتبه نقدشوندگی با معیار ارزش معاملات")
     lines.append("")
     categories = {}
     for item in results:
