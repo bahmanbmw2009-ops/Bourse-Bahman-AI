@@ -41,7 +41,7 @@ jobs:
           python -m unittest discover -s tests -v
           python volume_scan.py
       - name: Verify scheduled Telegram configuration
-        if: success() && github.event_name == 'schedule'
+        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
@@ -56,7 +56,7 @@ jobs:
               raise SystemExit("BOT_TOKEN is missing; scheduled Telegram delivery cannot proceed.")
           PY
       - name: Deliver scheduled report to Telegram
-        if: success() && github.event_name == 'schedule'
+        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
