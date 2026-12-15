@@ -446,7 +446,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertIn("قیمت پایانی: ۱۲٬۵۰۰ ریال", report)
         self.assertIn("تغییر قیمت پایانی: +۵٫۲۵٪", report)
         self.assertIn("ارزش معاملات: ۱٬۲۵۰٬۰۰۰ ریال", report)
-        self.assertIn("امتیاز توجه: ۷۰٪ افزایش حجم + ۳۰٪ رتبه ارزش معاملات", report)
+        self.assertIn("امتیاز توجه: ۷۰٪ بر اساس نسبت حجم امروز به میانگین گذشته + ۳۰٪ بر اساس رتبه نقدشوندگی با معیار ارزش معاملات", report)
         self.assertNotIn("اختلاف:", report)
 
     def test_customer_report_limits_each_category_to_top_five(self):
