@@ -34,7 +34,7 @@ Unknown and unmapped instruments are excluded rather than guessed. The scanner d
 
 ## GitHub Actions
 
-The scheduled workflow runs the ordinary-share scan Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). It sends the generated report to Telegram only when the repository variable `BOURSEAI_TELEGRAM_ENABLED` is exactly `true` and the Actions secret `BOT_TOKEN` is configured. The optional repository variable `TELEGRAM_CHAT_ID` defaults to `@Bourse_BahmanAI`. The bot must be an administrator of that channel with permission to post. The scheduled run is the actual delivery test; manual preview and push-triggered test runs do not send Telegram messages. GitHub may delay scheduled workflows during busy periods. Never put the token in source code or chat.
+The scheduled workflow runs the ordinary-share scan Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). On a scheduled run, it attempts Telegram delivery after a successful scan and report validation, provided the Actions secret `BOT_TOKEN` is configured. The optional repository variable `TELEGRAM_CHAT_ID` defaults to `@Bourse_BahmanAI`. The bot must be an administrator of that channel with permission to post. The scheduled run is the actual delivery test; manual preview and push-triggered test runs do not send Telegram messages. GitHub may delay scheduled workflows during busy periods. Never put the token in source code or chat.
 
 ## Local run
 
