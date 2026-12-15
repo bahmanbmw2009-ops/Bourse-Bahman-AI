@@ -41,30 +41,24 @@ jobs:
           python -m unittest discover -s tests -v
           # Faster bounded history scan: 20 workers, 10s timeout, 2 attempts.
           HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=10 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
-      - name: Verify scheduled Telegram configuration
+      - name: Verify Telegram bot configuration
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
-          TELEGRAM_ENABLED: ${{ vars.BOURSEAI_TELEGRAM_ENABLED }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
         run: |
           python - <<'PY'
           import os
-          enabled = os.environ.get("TELEGRAM_ENABLED", "").strip().lower() == "true"
           token_present = bool(os.environ.get("BOT_TOKEN", "").strip())
           chat_target = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-          print("Telegram auto-delivery enabled:", enabled)
           print("Telegram bot token configured:", token_present)
           print("Telegram destination:", chat_target or "default @Bourse_BahmanAI")
-          if not enabled:
-              raise SystemExit("Set repository Actions variable BOURSEAI_TELEGRAM_ENABLED to exact value true.")
           if not token_present:
               raise SystemExit("BOT_TOKEN secret is missing.")
           PY
       - name: Deliver scheduled report to Telegram
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
-          TELEGRAM_ENABLED: ${{ vars.BOURSEAI_TELEGRAM_ENABLED }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
         run: |
@@ -73,8 +67,8 @@ jobs:
           from pathlib import Path
           from bot import send_message
 
-          if os.environ.get("TELEGRAM_ENABLED", "").strip().lower() != "true":
-              raise SystemExit("Telegram delivery is disabled; no message was sent.")
+          if not os.environ.get("BOT_TOKEN", "").strip():
+              raise SystemExit("BOT_TOKEN secret is missing; no message was sent.")
           report_path = Path("volume_report.txt")
           if not report_path.is_file():
               raise SystemExit("Validated daily report is missing; Telegram delivery cancelled.")
