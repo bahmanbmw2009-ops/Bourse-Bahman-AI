@@ -43,28 +43,37 @@ jobs:
       - name: Verify scheduled Telegram configuration
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
+          TELEGRAM_ENABLED: ${{ vars.BOURSEAI_TELEGRAM_ENABLED }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
         run: |
           python - <<'PY'
           import os
+          enabled = os.environ.get("TELEGRAM_ENABLED", "").strip().lower() == "true"
           token_present = bool(os.environ.get("BOT_TOKEN", "").strip())
           chat_target = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+          print("Telegram auto-delivery enabled:", enabled)
           print("Telegram bot token configured:", token_present)
-          print("Telegram destination:", "custom channel configured" if chat_target else "default @Bourse_BahmanAI")
+          print("Telegram destination:", chat_target or "default @Bourse_BahmanAI")
+          if not enabled:
+              raise SystemExit("Set repository Actions variable BOURSEAI_TELEGRAM_ENABLED to exact value true.")
           if not token_present:
-              raise SystemExit("BOT_TOKEN is missing; scheduled Telegram delivery cannot proceed.")
+              raise SystemExit("BOT_TOKEN secret is missing.")
           PY
       - name: Deliver scheduled report to Telegram
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
+          TELEGRAM_ENABLED: ${{ vars.BOURSEAI_TELEGRAM_ENABLED }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
         run: |
           python - <<'PY'
+          import os
           from pathlib import Path
           from bot import send_message
 
+          if os.environ.get("TELEGRAM_ENABLED", "").strip().lower() != "true":
+              raise SystemExit("Telegram delivery is disabled; no message was sent.")
           report_path = Path("volume_report.txt")
           if not report_path.is_file():
               raise SystemExit("Validated daily report is missing; Telegram delivery cancelled.")
@@ -73,6 +82,8 @@ jobs:
               raise SystemExit("Daily report is empty; Telegram delivery cancelled.")
           result = send_message(report)
           print("Telegram delivery accepted:", result.get("ok", False))
+          if not result.get("ok"):
+              raise SystemExit("Telegram did not accept the report.")
           PY
       - name: Upload CSV and text reports
         if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '')
