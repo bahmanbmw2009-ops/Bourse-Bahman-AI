@@ -39,8 +39,8 @@ jobs:
           MAX_SYMBOLS: "100"
         run: |
           python -m unittest discover -s tests -v
-          # Faster bounded history scan: 20 workers, 10s timeout, 2 attempts.
-          HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=10 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
+          # More resilient TSETMC access: bounded 20s timeout and 3 request attempts.
+          HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=20 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
       - name: Verify Telegram bot configuration
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
