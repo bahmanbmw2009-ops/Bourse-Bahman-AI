@@ -1,4 +1,4 @@
-name: Daily BourseAI Report (Telegram gated)
+name: Daily BourseAI Daily Report
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   scan-and-report:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -36,11 +36,11 @@ jobs:
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
-          MAX_SYMBOLS: "100"
+          MAX_SYMBOLS: "1000"
         run: |
           python -m unittest discover -s tests -v
           # More resilient TSETMC access: bounded 20s timeout and 3 request attempts.
-          HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=20 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
+          HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=30 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
       - name: Verify Telegram bot configuration
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
