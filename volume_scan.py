@@ -6,11 +6,17 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from threading import Lock
 from zoneinfo import ZoneInfo
 
 from bot import send_message
 
 BASE = "https://cdn.tsetmc.com/api"
+BRS_SYMBOLS_URL = "https://Api.BrsApi.ir/Tsetmc/AllSymbols.php"
+BRS_HISTORY_URL = "https://Api.BrsApi.ir/Tsetmc/History.php"
+_BRS_REQUEST_LOCK = Lock()
+_BRS_LAST_REQUEST = 0.0
 MARKET_URL = (
     BASE + "/ClosingPrice/GetMarketWatch"
     "?market=0&industrialGroup="
@@ -100,9 +106,16 @@ def persian_number(value, decimals=0, signed=False):
 
 
 def get_json(url, attempts=1):
-    """Fetch JSON with a bounded timeout and optional retry for transient errors."""
+    """Fetch JSON with bounded retries; pace BrsApi calls to respect its free-tier limits."""
+    global _BRS_LAST_REQUEST
     last_error = None
     for attempt in range(attempts):
+        if "brsapi.ir" in url.lower():
+            with _BRS_REQUEST_LOCK:
+                elapsed = time.monotonic() - _BRS_LAST_REQUEST
+                if elapsed < 0.25:
+                    time.sleep(0.25 - elapsed)
+                _BRS_LAST_REQUEST = time.monotonic()
         request = urllib.request.Request(
             url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
         )
@@ -219,7 +232,7 @@ def market_price_and_value(row):
     # Treat values <= 1 as missing rather than publishing false -100% moves.
     close_price = first_positive(("pClosing", "pcl", "pc"), minimum=1)
     previous_close = first_positive(("py", "priceYesterday"), minimum=1)
-    trade_value = first_positive(("qTotCap", "qtc"))
+    trade_value = first_positive(("qTotCap", "qtc", "tval"))
     if close_price is None and trade_value is not None:
         # A qTotCap equal to traded units while price is unavailable is a
         # common placeholder signature, not a trustworthy traded value.
@@ -229,6 +242,8 @@ def market_price_and_value(row):
     change_percent = None
     if close_price is not None and previous_close is not None:
         change_percent = (close_price - previous_close) / previous_close * 100
+    elif row.get("pcp") not in (None, ""):
+        change_percent = number(row.get("pcp"))
     return close_price, change_percent, trade_value
 
 
@@ -392,18 +407,46 @@ class InsufficientHistoryError(ValueError):
 
 
 def scan_one_history(item):
-    """Fetch and score one symbol's completed daily history."""
-    url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{item['code']}/{HISTORY_DAYS}"
-    # Historical endpoints intermittently return HTTP 502/timeouts; retry transient failures.
-    history_data = get_json(url, attempts=HISTORY_REQUEST_ATTEMPTS)
-    history = history_data.get("closingPriceDaily", [])
-    if not isinstance(history, list):
-        raise ValueError("Unexpected historical response format")
-    completed = [
-        row for row in history
-        if not item["today"] or str(row.get("dEven", "")) != item["today"]
-    ]
-    volumes = [number(row.get("qTotTran5J")) for row in completed]
+    """Fetch and score one symbol's completed daily history from the selected provider."""
+    if item.get("history_source") == "brsapi":
+        key = os.environ.get("BRS_API_KEY", "").strip()
+        if not key:
+            raise RuntimeError("BRS_API_KEY is required for BrsApi history")
+        url = BRS_HISTORY_URL + "?" + urlencode({
+            "key": key, "type": 0, "l18": item["symbol"]
+        })
+        history_data = get_json(url, attempts=HISTORY_REQUEST_ATTEMPTS)
+        if isinstance(history_data, list):
+            history = history_data
+        elif isinstance(history_data, dict):
+            history = next((
+                history_data.get(name) for name in ("history", "data", "result", "priceHistory")
+                if isinstance(history_data.get(name), list)
+            ), [])
+        else:
+            history = []
+        if not isinstance(history, list) or not history:
+            raise ValueError("BrsApi returned an empty or unexpected history response")
+        def history_date(row):
+            return str(row.get("date") or row.get("dEven") or "").strip().replace("/", "-")
+        completed = [
+            row for row in history
+            if history_date(row) and history_date(row) != item["today"]
+        ]
+        completed.sort(key=history_date, reverse=True)
+        volumes = [number(row.get("tvol", row.get("qTotTran5J"))) for row in completed]
+    else:
+        url = f"{BASE}/ClosingPrice/GetClosingPriceDailyList/{item['code']}/{HISTORY_DAYS}"
+        # Historical endpoints intermittently return HTTP 502/timeouts; retry transient failures.
+        history_data = get_json(url, attempts=HISTORY_REQUEST_ATTEMPTS)
+        history = history_data.get("closingPriceDaily", [])
+        if not isinstance(history, list):
+            raise ValueError("Unexpected historical response format")
+        completed = [
+            row for row in history
+            if not item["today"] or str(row.get("dEven", "")) != item["today"]
+        ]
+        volumes = [number(row.get("qTotTran5J")) for row in completed]
     average, ratio = calculate_volume_ratio(item["volume"], volumes)
     if ratio is None:
         raise InsufficientHistoryError(
@@ -548,10 +591,44 @@ def save_fixed_income_fund_audit(audit):
     )
 
 def get_market_watch_rows(attempts=3):
-    """Fetch a non-empty MarketWatch payload with bounded retries for transient outages."""
+    """Load ordinary shares from BrsApi when configured; otherwise use the direct TSETMC feed."""
     request_attempts = int(os.environ.get("MARKETWATCH_REQUEST_ATTEMPTS", "3"))
     if request_attempts < 1 or request_attempts > 5:
         raise ValueError("MARKETWATCH_REQUEST_ATTEMPTS must be between 1 and 5")
+
+    brs_key = os.environ.get("BRS_API_KEY", "").strip()
+    if brs_key:
+        url = BRS_SYMBOLS_URL + "?" + urlencode({"key": brs_key, "type": 1})
+        payload = get_json(url, attempts=request_attempts)
+        if not isinstance(payload, list) or not payload:
+            raise RuntimeError("BrsApi AllSymbols returned an empty or invalid ordinary-share list")
+        now = datetime.now(TEHRAN)
+        jy, jm, jd = gregorian_to_jalali(now.year, now.month, now.day)
+        today_jalali = f"{jy:04d}-{jm:02d}-{jd:02d}"
+        rows = []
+        for item in payload:
+            if not isinstance(item, dict):
+                continue
+            symbol = str(item.get("l18") or item.get("symbol") or "").strip()
+            if not symbol:
+                continue
+            rows.append({
+                "_source": "brsapi",
+                "_history_date": today_jalali,
+                "insCode": str(item.get("id") or item.get("insCode") or symbol),
+                "lVal18AFC": symbol,
+                "qTotTran5J": item.get("tvol", 0),
+                "pClosing": item.get("pc"),
+                "py": item.get("py"),
+                "pcp": item.get("pcp"),
+                "qTotCap": item.get("tval"),
+                "time": item.get("time", ""),
+            })
+        if not rows:
+            raise RuntimeError("BrsApi returned records but none contained a usable symbol")
+        print(f"MarketWatch source: BrsApi; ordinary-share rows: {len(rows)}")
+        return rows
+
     last_error = "empty or invalid MarketWatch response"
     for attempt in range(attempts):
         try:
@@ -638,7 +715,10 @@ def scan_market():
             str(row.get("yVal", "missing"))
         )
         classification_counts[classification] = classification_counts.get(classification, 0) + 1
-        asset_category = classify_instrument(row, category_mapping)
+        asset_category = (
+            "common_stock" if row.get("_source") == "brsapi"
+            else classify_instrument(row, category_mapping)
+        )
         if asset_category not in selected_categories:
             excluded_instrument_types += 1
             continue
@@ -661,7 +741,8 @@ def scan_market():
                 "close_price": close_price,
                 "price_change_percent": price_change_percent,
                 "trade_value": trade_value,
-                "today": str(row.get("dEven") or "")
+                "today": str(row.get("_history_date") or row.get("dEven") or "").replace("/", "-"),
+                "history_source": row.get("_source", "tsetmc"),
             })
         elif code:
             no_trade_count += 1
