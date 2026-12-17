@@ -1,13 +1,13 @@
 # Bourse Bahman AI
 
-Automated Iranian stock-market screening using public TSETMC market data and Telegram delivery.
+Automated Iranian stock-market screening using BrsApi/TSETMC market data and Telegram delivery.
 
 ## Current capabilities
 
-- Reads the live TSETMC MarketWatch universe.
+- Cloud runs use BrsApi `AllSymbols.php?type=1` for the TSE/FaraBourse ordinary-share universe when the secure `BRS_API_KEY` Actions secret is configured; local runs can use the direct TSETMC feed.
 - MVP scope: screens TSE and FaraBourse ordinary shares only, using the verified `flow:yVal` pairs in `asset_classification.json`.
 - Rights, gold funds, and investment funds remain mapped in the codebase for phased rollout, but are excluded from the customer MVP by default.
-- Live MVP historical-ranking capacity: up to 100 liquid ordinary shares per run; the live MarketWatch universe is inspected to identify eligible primary shares, subject to available market data and sufficient historical coverage.
+- Live MVP historical-ranking capacity: up to 1,000 ordinary shares per run, which covers the currently observed eligible universe; actual ranked coverage still depends on provider availability and sufficient history.
 - The MVP report ranks up to five leading ordinary-share candidates.
 - Compares current-session volume with up to 20 completed previous sessions and requires at least 10 usable historical sessions.
 - Ranks unusual-volume candidates with a transparent 0–100 attention score: 70% normalized relative-volume expansion (capped at 10x) and 30% traded-value percentile within the successfully ranked scan. Missing traded value receives a neutral liquidity component rather than being treated as zero. The score is a screening aid, not a recommendation. Reports volume, historical average, volume ratio, percentage increase, closing price, closing-price change, and traded value where available.
@@ -34,7 +34,7 @@ Unknown and unmapped instruments are excluded rather than guessed. The scanner d
 
 ## GitHub Actions
 
-The scheduled workflow runs the ordinary-share scan Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). On a scheduled run, it attempts Telegram delivery after a successful scan and report validation, provided the Actions secret `BOT_TOKEN` is configured. The optional repository variable `TELEGRAM_CHAT_ID` defaults to `@Bourse_BahmanAI`. The bot must be an administrator of that channel with permission to post. The scheduled run is the actual delivery test; manual preview and push-triggered test runs do not send Telegram messages. GitHub may delay scheduled workflows during busy periods. Never put the token in source code or chat.
+The scheduled workflow runs Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). Cloud execution requires two GitHub Actions secrets: `BOT_TOKEN` (Telegram bot token) and `BRS_API_KEY` (BrsApi data key). Obtain a free data key from [BrsApi](https://brsapi.ir/) using its «درخواست API Key رایگان» page; never paste the key into source code, issues, or chat. The optional repository variable `TELEGRAM_CHAT_ID` defaults to `@Bourse_BahmanAI`. The bot must be an administrator of that channel with permission to post. Telegram delivery runs only after the market scan, unit tests, and report validation succeed. Pushes that modify scanner/workflow files also trigger a validation run and attempt delivery; scheduled runs continue automatically. GitHub may delay scheduled workflows during busy periods.
 
 ## Local run
 
@@ -42,7 +42,7 @@ Python 3.12 is recommended.
 
 ```bash
 python -m unittest discover -s tests -v
-ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false MAX_SYMBOLS=100 HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=10 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
+ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false MAX_SYMBOLS=1000 HISTORY_WORKERS=5 REQUEST_TIMEOUT_SECONDS=30 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
 ```
 
 On Windows, download the repository and double-click `run_customer_preview.bat`. It runs the unit tests, then creates the live ordinary-share report locally with Telegram delivery explicitly disabled. It creates `volume_report.csv`, `volume_report.txt`, `asset_universe_audit.csv`, and `history_failures.csv` in the project folder. The last two are diagnostic files, not customer-facing reports. The local run uses the computer network rather than GitHub-hosted runner egress. Do not enable Telegram delivery for a customer preview.
@@ -56,7 +56,7 @@ Never commit bot tokens or hardcode them in source files.
 
 The scanner depends on the public TSETMC API and its response schema, which may change or be temporarily unavailable. Unit tests validate classification and calculation logic, but do not replace live-data validation.
 
-The MVP reads the full live MarketWatch response to identify primary ordinary shares, counts those with and without positive trading volume, then fetches historical data for up to 100 eligible candidates prioritized by traded value. The customer preview currently caps the historical scan at 100 liquid primary shares to keep MVP turnaround time practical. The report explicitly distinguishes the live listed universe, actively traded candidates, history-selected candidates, and successfully ranked symbols. This is subject to endpoint availability and sufficient history; it is not a claim that every eligible symbol always receives a successful historical-volume calculation. The attention score's liquidity percentile is relative only to successfully ranked symbols, not the entire market. Results are a screened shortlist rather than a complete-market investment ranking. The separate historical-validation utility currently evaluates a 50-symbol sample. Any symbol without enough usable history or a successful data fetch is reported as unranked rather than silently treated as covered. The attention score is relative to the screened results and does not account for free float, market capitalization, order-book depth, price trend quality, or trading restrictions.
+The MVP reads the full ordinary-share universe from BrsApi in cloud runs (or the direct TSETMC MarketWatch feed in local runs), counts those with and without positive trading volume, then fetches historical data for up to 1,000 eligible candidates prioritized by traded value. The current observed universe contains fewer than 1,000 eligible shares. The report explicitly distinguishes the live listed universe, actively traded candidates, history-selected candidates, and successfully ranked symbols. This is subject to endpoint availability and sufficient history; it is not a claim that every eligible symbol always receives a successful historical-volume calculation. The attention score's liquidity percentile is relative only to successfully ranked symbols, not the entire market. Results are a screened shortlist rather than a complete-market investment ranking. The separate historical-validation utility currently evaluates a 50-symbol sample. Any symbol without enough usable history or a successful data fetch is reported as unranked rather than silently treated as covered. The attention score is relative to the screened results and does not account for free float, market capitalization, order-book depth, price trend quality, or trading restrictions.
 
 
 ## Historical ranking validation
@@ -72,7 +72,7 @@ The utility requests up to 90 daily observations for a sample of up to 50 curren
 
 ## Customer preview (live data, no Telegram message)
 
-To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, probes market-data endpoint reachability, and only starts a live scan if at least one endpoint responds. When GitHub-hosted runners cannot reach the Iranian market-data endpoints, it safely skips the scan and uploads diagnostics. In that case, use the local Windows preview instructions above on a network that can access TSETMC. The separate scheduled workflow can deliver the validated report to Telegram when `BOURSEAI_TELEGRAM_ENABLED=true` and `BOT_TOKEN` is configured; the customer-preview workflow and local Windows preview always keep Telegram delivery disabled.
+To generate a current ordinary-share report for review without posting to any Telegram channel, open **Actions → BourseAI Customer Preview (No Telegram) → Run workflow**. The workflow compiles the source, runs the unit tests, probes market-data endpoint reachability, and only starts a live scan if at least one endpoint responds. When GitHub-hosted runners cannot reach the Iranian market-data endpoints, it safely skips the scan and uploads diagnostics. In that case, use the local Windows preview instructions above on a network that can access TSETMC. The separate scheduled workflow can deliver the validated report to Telegram when `BRS_API_KEY` and `BOT_TOKEN` are configured; the customer-preview workflow and local Windows preview always keep Telegram delivery disabled.
 
 
 ## Start here
@@ -85,7 +85,7 @@ Persian customer-facing product introduction, Instagram post/story copy, Telegra
 
 ## Telegram customer post template
 
-A Persian copy-ready daily channel post, including the required coverage disclosure and pre-publication checklist, is available in [`TELEGRAM_POST_TEMPLATE_FA.md`](TELEGRAM_POST_TEMPLATE_FA.md). The template documents the report format and manual fallback. The scheduled workflow sends automatically only when the explicit GitHub Actions variable and bot-token secret are configured; do not infer successful delivery from preview artifacts alone. Confirm delivery from the scheduled run's `Deliver scheduled report to Telegram` step.
+A Persian copy-ready daily channel post, including the required coverage disclosure and pre-publication checklist, is available in [`TELEGRAM_POST_TEMPLATE_FA.md`](TELEGRAM_POST_TEMPLATE_FA.md). The template documents the report format and manual fallback. The scheduled workflow sends automatically only when the `BRS_API_KEY` and `BOT_TOKEN` secrets are configured; do not infer successful delivery from preview artifacts alone. Confirm delivery from the scheduled run's `Deliver scheduled report to Telegram` step.
 
 
 ## Historical validation results (2026-12-13)
