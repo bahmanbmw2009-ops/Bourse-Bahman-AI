@@ -219,7 +219,7 @@ class VolumeScannerTests(unittest.TestCase):
         self.assertEqual(len({item["code"] for item in selected}), 200)
 
     def test_default_history_scan_capacity_covers_current_ordinary_share_universe(self):
-        self.assertEqual(MAX_SYMBOLS, 100)
+        self.assertEqual(MAX_SYMBOLS, 1000)
 
     def test_full_market_capacity_covers_all_eligible_shares(self):
         candidates = [
