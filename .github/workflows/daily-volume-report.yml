@@ -11,7 +11,7 @@ on:
         options:
           - common_stock
   schedule:
-    # 12:45 UTC = 16:15 Tehran; Saturday through Wednesday
+    # 12:45 UTC = 16:15 Tehran; Saturday through Wednesday, after market close
     - cron: "45 12 * * 0-3,6"
 
 permissions:
@@ -32,14 +32,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check required API and Telegram secrets
+      - name: Check required market-data API secret
         env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           BRS_API_KEY: ${{ secrets.BRS_API_KEY }}
         run: |
-          test -n "$BOT_TOKEN" || { echo "BOT_TOKEN secret is missing."; exit 1; }
           test -n "$BRS_API_KEY" || { echo "BRS_API_KEY secret is missing; add a free BrsApi key in GitHub Actions secrets."; exit 1; }
-      - name: Run tests and scan ordinary shares without Telegram delivery
+      - name: Run tests and scan ordinary shares
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
@@ -50,28 +48,8 @@ jobs:
           python -m unittest discover -s tests -v
           # BrsApi fallback for cloud-hosted scans; bounded requests and paced history calls.
           HISTORY_WORKERS=5 REQUEST_TIMEOUT_SECONDS=30 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
-      - name: Verify Telegram bot configuration
+      - name: Deliver validated daily report to Telegram channel
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          BRS_API_KEY: ${{ secrets.BRS_API_KEY }}
-          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
-        run: |
-          python - <<'PY'
-          import os
-          token_present = bool(os.environ.get("BOT_TOKEN", "").strip())
-          brs_key_present = bool(os.environ.get("BRS_API_KEY", "").strip())
-          chat_target = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-          print("Telegram bot token configured:", token_present)
-          print("BrsApi data key configured:", brs_key_present)
-          print("Telegram destination:", chat_target or "default @Bourse_BahmanAI")
-          if not token_present:
-              raise SystemExit("BOT_TOKEN secret is missing.")
-          if not brs_key_present:
-              raise SystemExit("BRS_API_KEY secret is missing. Add a free BrsApi key to GitHub Actions secrets.")
-          PY
-      - name: Deliver scheduled report to Telegram
-        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
@@ -82,7 +60,7 @@ jobs:
           from bot import send_message
 
           if not os.environ.get("BOT_TOKEN", "").strip():
-              raise SystemExit("BOT_TOKEN secret is missing; no message was sent.")
+              raise SystemExit("BOT_TOKEN secret is missing; report was generated but not sent.")
           report_path = Path("volume_report.txt")
           if not report_path.is_file():
               raise SystemExit("Validated daily report is missing; Telegram delivery cancelled.")
@@ -90,15 +68,15 @@ jobs:
           if not report:
               raise SystemExit("Daily report is empty; Telegram delivery cancelled.")
           result = send_message(report)
-          print("Telegram delivery accepted:", result.get("ok", False))
           if not result.get("ok"):
               raise SystemExit("Telegram did not accept the report.")
+          print("Validated daily report successfully delivered to Telegram.")
           PY
-      - name: Upload CSV and text reports
+      - name: Upload internal QA copies (not customer-facing)
         if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '')
         uses: actions/upload-artifact@v4
         with:
-          name: bourseai-daily-preview
+          name: bourseai-daily-internal-qa
           path: |
             volume_report.csv
             volume_report.txt
