@@ -34,7 +34,7 @@ Unknown and unmapped instruments are excluded rather than guessed. The scanner d
 
 ## GitHub Actions
 
-The scheduled workflow runs Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). Cloud execution requires two GitHub Actions secrets: `BOT_TOKEN` (Telegram bot token) and `BRS_API_KEY` (BrsApi data key). Obtain a free data key from [BrsApi](https://brsapi.ir/) using its «درخواست API Key رایگان» page; never paste the key into source code, issues, or chat. The optional repository variable `TELEGRAM_CHAT_ID` defaults to `@Bourse_BahmanAI`. The bot must be an administrator of that channel with permission to post. Telegram delivery runs only after the market scan, unit tests, and report validation succeed. Pushes that modify scanner/workflow files also trigger a validation run and attempt delivery; scheduled runs continue automatically. GitHub may delay scheduled workflows during busy periods.
+The scheduled workflow runs Saturday through Wednesday at 16:15 Tehran time (12:45 UTC). Cloud execution requires two GitHub Actions secrets: `BOT_TOKEN` (Telegram bot token) and `BRS_API_KEY` (BrsApi data key). Obtain a free data key from [BrsApi](https://brsapi.ir/) using its «درخواست API Key رایگان» page; never paste the key into source code, issues, or chat. The optional repository variable `TELEGRAM_CHAT_ID` defaults to `@Bourse_BahmanAI`. The bot must be an administrator of that channel with permission to post. Telegram delivery runs only after the market scan, unit tests, and report validation succeed. The workflow runs only on its scheduled time or when manually started from GitHub Actions; ordinary code pushes do not publish duplicate Telegram posts. GitHub may delay scheduled workflows during busy periods.
 
 ## Local run
 
@@ -47,7 +47,7 @@ ASSET_CATEGORIES=common_stock SEND_TELEGRAM=false MAX_SYMBOLS=1000 HISTORY_WORKE
 
 On Windows, download the repository and double-click `run_customer_preview.bat`. It runs the unit tests, then creates the live ordinary-share report locally with Telegram delivery explicitly disabled. It creates `volume_report.csv`, `volume_report.txt`, `asset_universe_audit.csv`, and `history_failures.csv` in the project folder. The last two are diagnostic files, not customer-facing reports. The local run uses the computer network rather than GitHub-hosted runner egress. Do not enable Telegram delivery for a customer preview.
 
-Customer-preview and scan stages keep `SEND_TELEGRAM=false`; the separate scheduled delivery step is gated by `BOURSEAI_TELEGRAM_ENABLED=true` and a valid `BOT_TOKEN` secret.
+Customer-preview and scan stages keep `SEND_TELEGRAM=false`; the daily workflow sends only on its scheduled or manually dispatched run, after all checks pass and both `BOT_TOKEN` and `BRS_API_KEY` secrets are present.
 ```
 
 Never commit bot tokens or hardcode them in source files.
