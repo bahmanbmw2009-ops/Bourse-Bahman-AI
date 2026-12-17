@@ -38,7 +38,7 @@ concurrency:
 jobs:
   customer-preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -50,8 +50,10 @@ jobs:
         run: |
           python -m compileall -q .
           python -m unittest discover -s tests -v
-      - name: Probe primary TSETMC endpoint (diagnostic only)
+      - name: Probe TSETMC and BrsApi market-data endpoints (diagnostic only)
         id: market_probe
+        env:
+          BRS_API_KEY: ${{ secrets.BRS_API_KEY }}
         run: |
           python - <<'PY'
           import json
@@ -59,40 +61,49 @@ jobs:
           import urllib.request
           from urllib.error import HTTPError, URLError
 
-          url = "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9&showTraded=true&withBestLimits=false&hEven=0&RefID=0"
-          item = {"endpoint": "tsetmc_cdn_marketwatch"}
-          reachable = False
-          request = urllib.request.Request(
-              url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
-          )
-          last_error = None
-          for attempt in range(1, 3):
-              try:
-                  with urllib.request.urlopen(request, timeout=10) as response:
-                      body = response.read(2_000_000)
-                      payload = json.loads(body.decode("utf-8-sig"))
-                  rows = payload.get("marketwatch") if isinstance(payload, dict) else None
-                  reachable = isinstance(rows, list) and bool(rows) and all(
-                      isinstance(row, dict) for row in rows[:5]
-                  )
-                  item.update({
-                      "status": response.status,
-                      "attempt": attempt,
-                      "bytes_read": len(body),
-                      "row_count": len(rows) if isinstance(rows, list) else 0,
-                      "usable_marketwatch": reachable,
-                  })
-                  break
-              except (HTTPError, URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-                  last_error = error
-                  item["attempt"] = attempt
-          if not reachable and last_error is not None:
-              item["error"] = f"{type(last_error).__name__}: {last_error}"
-          print("MARKET_DATA_PROBE " + json.dumps(item, ensure_ascii=False))
+          probes = []
+          tsetmc_url = "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9&showTraded=true&withBestLimits=false&hEven=0&RefID=0"
+
+          def probe(name, url, kind):
+              result = {"endpoint": name, "reachable": False}
+              request = urllib.request.Request(
+                  url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+              )
+              for attempt in range(1, 3):
+                  try:
+                      with urllib.request.urlopen(request, timeout=10) as response:
+                          body = response.read(2_000_000)
+                          payload = json.loads(body.decode("utf-8-sig"))
+                      rows = payload.get("marketwatch") if kind == "tsetmc" and isinstance(payload, dict) else payload
+                      usable = isinstance(rows, list) and bool(rows) and all(
+                          isinstance(row, dict) for row in rows[:5]
+                      )
+                      result.update({
+                          "reachable": usable,
+                          "attempt": attempt,
+                          "http_status": response.status,
+                          "row_count": len(rows) if isinstance(rows, list) else 0,
+                      })
+                      break
+                  except (HTTPError, URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+                      result.update({"attempt": attempt, "error_type": type(error).__name__})
+              return result
+
+          probes.append(probe("tsetmc_cdn_marketwatch", tsetmc_url, "tsetmc"))
+          key = os.environ.get("BRS_API_KEY", "").strip()
+          if key:
+              # Never print or persist the credential-bearing request URL.
+              brs_url = "https://Api.BrsApi.ir/Tsetmc/AllSymbols.php?key=" + urllib.parse.quote(key) + "&type=1"
+              probes.append(probe("brsapi_all_symbols", brs_url, "brsapi"))
+          else:
+              probes.append({"endpoint": "brsapi_all_symbols", "reachable": False, "error_type": "BRS_API_KEY_not_configured"})
+
+          any_reachable = any(item["reachable"] for item in probes)
+          print("MARKET_DATA_PROBE " + json.dumps(probes, ensure_ascii=False))
           with open("market_data_probe.json", "w", encoding="utf-8") as file:
-              json.dump([item], file, ensure_ascii=False, indent=2)
+              json.dump(probes, file, ensure_ascii=False, indent=2)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("any_reachable=" + str(reachable).lower() + "\n")
+              output.write("any_reachable=" + str(any_reachable).lower() + "\n")
           PY
       - name: Upload market data diagnostics
         if: always() && hashFiles('market_data_probe.json') != ''
@@ -103,18 +114,19 @@ jobs:
           retention-days: 30
       - name: Skip live scan when no market-data endpoint is reachable
         if: steps.market_probe.outputs.any_reachable != 'true'
-        run: echo "Live scan skipped safely; use the documented local Windows preview on a network with access to TSETMC."
+        run: echo "Live scan skipped safely; no market-data provider passed the connectivity probe."
       - name: Generate live ordinary-share report without Telegram delivery
         if: steps.market_probe.outputs.any_reachable == 'true'
-        timeout-minutes: 15
+        timeout-minutes: 30
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
-          MAX_SYMBOLS: "100"
-          HISTORY_WORKERS: "20"
-          REQUEST_TIMEOUT_SECONDS: "10"
+          MAX_SYMBOLS: "1000"
+          HISTORY_WORKERS: "5"
+          REQUEST_TIMEOUT_SECONDS: "30"
           HISTORY_REQUEST_ATTEMPTS: "2"
           MARKETWATCH_REQUEST_ATTEMPTS: "3"
+          BRS_API_KEY: ${{ secrets.BRS_API_KEY }}
         run: python volume_scan.py
       - name: Upload customer preview
         if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '')
