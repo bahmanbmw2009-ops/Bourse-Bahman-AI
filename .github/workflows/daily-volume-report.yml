@@ -1,6 +1,15 @@
 name: Daily BourseAI Daily Report
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/daily-volume-report.yml"
+      - "volume_scan.py"
+      - "bot.py"
+      - "asset_classification.json"
+      - "tests/**"
   workflow_dispatch:
     inputs:
       asset_categories:
@@ -42,7 +51,7 @@ jobs:
           # More resilient TSETMC access: bounded 20s timeout and 3 request attempts.
           HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=30 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
       - name: Verify Telegram bot configuration
-        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
