@@ -41,6 +41,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check required API and Telegram secrets
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          BRS_API_KEY: ${{ secrets.BRS_API_KEY }}
+        run: |
+          test -n "$BOT_TOKEN" || { echo "BOT_TOKEN secret is missing."; exit 1; }
+          test -n "$BRS_API_KEY" || { echo "BRS_API_KEY secret is missing; add a free BrsApi key in GitHub Actions secrets."; exit 1; }
       - name: Run tests and scan ordinary shares without Telegram delivery
         env:
           ASSET_CATEGORIES: common_stock
@@ -50,8 +57,8 @@ jobs:
         run: |
           set -e
           python -m unittest discover -s tests -v
-          # More resilient TSETMC access: bounded 30s timeout and 3 request attempts.
-          HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=30 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
+          # BrsApi fallback for cloud-hosted scans; bounded requests and paced history calls.
+          HISTORY_WORKERS=5 REQUEST_TIMEOUT_SECONDS=30 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
       - name: Verify Telegram bot configuration
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
         env:
