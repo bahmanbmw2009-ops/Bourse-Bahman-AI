@@ -1,15 +1,6 @@
 name: Daily BourseAI Daily Report
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/daily-volume-report.yml"
-      - "volume_scan.py"
-      - "bot.py"
-      - "asset_classification.json"
-      - "tests/**"
   workflow_dispatch:
     inputs:
       asset_categories:
@@ -28,7 +19,7 @@ permissions:
 
 concurrency:
   group: bourse-ai-scan-v2
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   scan-and-report:
@@ -60,7 +51,7 @@ jobs:
           # BrsApi fallback for cloud-hosted scans; bounded requests and paced history calls.
           HISTORY_WORKERS=5 REQUEST_TIMEOUT_SECONDS=30 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
       - name: Verify Telegram bot configuration
-        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           BRS_API_KEY: ${{ secrets.BRS_API_KEY }}
