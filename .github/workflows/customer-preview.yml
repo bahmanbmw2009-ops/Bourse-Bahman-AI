@@ -129,7 +129,10 @@ jobs:
                           "row_count": len(rows) if isinstance(rows, list) else 0,
                       })
                       break
-                  except (HTTPError, URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+                  except HTTPError as error:
+                      result.update({"attempt": attempt, "error_type": "HTTPError", "http_status": error.code})
+                      break
+                  except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
                       result.update({"attempt": attempt, "error_type": type(error).__name__})
               return result
 
