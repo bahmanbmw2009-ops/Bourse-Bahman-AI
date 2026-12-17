@@ -598,36 +598,45 @@ def get_market_watch_rows(attempts=3):
 
     brs_key = os.environ.get("BRS_API_KEY", "").strip()
     if brs_key:
-        url = BRS_SYMBOLS_URL + "?" + urlencode({"key": brs_key, "type": 1})
-        payload = get_json(url, attempts=request_attempts)
-        if not isinstance(payload, list) or not payload:
-            raise RuntimeError("BrsApi AllSymbols returned an empty or invalid ordinary-share list")
-        now = datetime.now(TEHRAN)
-        jy, jm, jd = gregorian_to_jalali(now.year, now.month, now.day)
-        today_jalali = f"{jy:04d}-{jm:02d}-{jd:02d}"
-        rows = []
-        for item in payload:
-            if not isinstance(item, dict):
-                continue
-            symbol = str(item.get("l18") or item.get("symbol") or "").strip()
-            if not symbol:
-                continue
-            rows.append({
-                "_source": "brsapi",
-                "_history_date": today_jalali,
-                "insCode": str(item.get("id") or item.get("insCode") or symbol),
-                "lVal18AFC": symbol,
-                "qTotTran5J": item.get("tvol", 0),
-                "pClosing": item.get("pc"),
-                "py": item.get("py"),
-                "pcp": item.get("pcp"),
-                "qTotCap": item.get("tval"),
-                "time": item.get("time", ""),
-            })
-        if not rows:
-            raise RuntimeError("BrsApi returned records but none contained a usable symbol")
-        print(f"MarketWatch source: BrsApi; ordinary-share rows: {len(rows)}")
-        return rows
+        try:
+            url = BRS_SYMBOLS_URL + "?" + urlencode({"key": brs_key, "type": 1})
+            payload = get_json(url, attempts=request_attempts)
+            if not isinstance(payload, list) or not payload:
+                raise RuntimeError("BrsApi AllSymbols returned an empty or invalid ordinary-share list")
+            now = datetime.now(TEHRAN)
+            jy, jm, jd = gregorian_to_jalali(now.year, now.month, now.day)
+            today_jalali = f"{jy:04d}-{jm:02d}-{jd:02d}"
+            rows = []
+            for item in payload:
+                if not isinstance(item, dict):
+                    continue
+                symbol = str(item.get("l18") or item.get("symbol") or "").strip()
+                if not symbol:
+                    continue
+                rows.append({
+                    "_source": "brsapi",
+                    "_history_date": today_jalali,
+                    "insCode": str(item.get("id") or item.get("insCode") or symbol),
+                    "lVal18AFC": symbol,
+                    "qTotTran5J": item.get("tvol", 0),
+                    "pClosing": item.get("pc"),
+                    "py": item.get("py"),
+                    "pcp": item.get("pcp"),
+                    "qTotCap": item.get("tval"),
+                    "time": item.get("time", ""),
+                })
+            if not rows:
+                raise RuntimeError("BrsApi returned records but none contained a usable symbol")
+            print(f"MarketWatch source: BrsApi; ordinary-share rows: {len(rows)}")
+            return rows
+        except Exception as error:
+            # Do not print the provider URL: it contains the API key.
+            status = getattr(error, "code", None)
+            suffix = f", HTTP {status}" if status else ""
+            print(
+                "BrsApi MarketWatch unavailable"
+                f" ({type(error).__name__}{suffix}); trying direct TSETMC fallback."
+            )
 
     last_error = "empty or invalid MarketWatch response"
     for attempt in range(attempts):

@@ -21,6 +21,26 @@ from volume_scan import (
 
 class VolumeScannerTests(unittest.TestCase):
 
+    def test_brsapi_failure_falls_back_to_tsetmc_without_exposing_credentials(self):
+        brs_key = "private-test-key"
+        tsetmc_rows = [{"insCode": "123", "lVal18AFC": "نماد", "qTotTran5J": 100}]
+        with patch.dict(os.environ, {"BRS_API_KEY": brs_key, "MARKETWATCH_REQUEST_ATTEMPTS": "1"}):
+            with patch("volume_scan.get_json", side_effect=[RuntimeError("BrsApi HTTP failure"), {"marketwatch": tsetmc_rows}]) as fetch:
+                with patch("builtins.print") as output:
+                    rows = get_market_watch_rows(attempts=1)
+        self.assertEqual(rows, tsetmc_rows)
+        self.assertEqual(fetch.call_count, 2)
+        logged = " ".join(str(call) for call in output.call_args_list)
+        self.assertNotIn(brs_key, logged)
+        self.assertIn("TSETMC", logged)
+
+    def test_brsapi_empty_response_falls_back_to_tsetmc(self):
+        tsetmc_rows = [{"insCode": "456", "lVal18AFC": "نمادب", "qTotTran5J": 200}]
+        with patch.dict(os.environ, {"BRS_API_KEY": "private-test-key", "MARKETWATCH_REQUEST_ATTEMPTS": "1"}):
+            with patch("volume_scan.get_json", side_effect=[[], {"marketwatch": tsetmc_rows}]):
+                rows = get_market_watch_rows(attempts=1)
+        self.assertEqual(rows, tsetmc_rows)
+
     def test_telegram_delivery_can_be_disabled_for_customer_preview(self):
         with patch.dict(os.environ, {"SEND_TELEGRAM": "false"}):
             self.assertFalse(telegram_delivery_enabled())
