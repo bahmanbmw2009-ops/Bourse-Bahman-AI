@@ -28,7 +28,7 @@ permissions:
 
 concurrency:
   group: bourse-ai-scan-v2
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   scan-and-report:
@@ -46,6 +46,7 @@ jobs:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
           MAX_SYMBOLS: "1000"
+          BRS_API_KEY: ${{ secrets.BRS_API_KEY }}
         run: |
           set -e
           python -m unittest discover -s tests -v
@@ -55,16 +56,21 @@ jobs:
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          BRS_API_KEY: ${{ secrets.BRS_API_KEY }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
         run: |
           python - <<'PY'
           import os
           token_present = bool(os.environ.get("BOT_TOKEN", "").strip())
+          brs_key_present = bool(os.environ.get("BRS_API_KEY", "").strip())
           chat_target = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
           print("Telegram bot token configured:", token_present)
+          print("BrsApi data key configured:", brs_key_present)
           print("Telegram destination:", chat_target or "default @Bourse_BahmanAI")
           if not token_present:
               raise SystemExit("BOT_TOKEN secret is missing.")
+          if not brs_key_present:
+              raise SystemExit("BRS_API_KEY secret is missing. Add a free BrsApi key to GitHub Actions secrets.")
           PY
       - name: Deliver scheduled report to Telegram
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
