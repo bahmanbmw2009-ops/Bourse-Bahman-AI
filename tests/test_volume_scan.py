@@ -157,7 +157,7 @@ class VolumeScannerTests(unittest.TestCase):
             build_fixed_income_fund_audit({"funds": {}}, [])
 
     def test_market_watch_retries_empty_response_then_succeeds(self):
-        with patch("volume_scan.get_json", side_effect=[
+        with patch.dict(os.environ, {"BRS_API_KEY": ""}), patch("volume_scan.get_json", side_effect=[
             {"marketwatch": []},
             {"marketwatch": [{"insCode": "123"}]},
         ]) as fetch, patch("volume_scan.time.sleep") as sleep:
@@ -167,7 +167,7 @@ class VolumeScannerTests(unittest.TestCase):
         sleep.assert_called_once_with(1)
 
     def test_market_watch_uses_configurable_request_retries(self):
-        with patch.dict(os.environ, {"MARKETWATCH_REQUEST_ATTEMPTS": "4"}), patch(
+        with patch.dict(os.environ, {"BRS_API_KEY": "", "MARKETWATCH_REQUEST_ATTEMPTS": "4"}), patch(
             "volume_scan.get_json", return_value={"marketwatch": [{"insCode": "123"}]}
         ) as fetch:
             self.assertEqual(get_market_watch_rows(), [{"insCode": "123"}])
@@ -215,7 +215,7 @@ class VolumeScannerTests(unittest.TestCase):
                 get_market_watch_rows()
 
     def test_market_watch_fails_after_repeated_empty_responses(self):
-        with patch("volume_scan.get_json", return_value={"marketwatch": []}) as fetch, patch(
+        with patch.dict(os.environ, {"BRS_API_KEY": ""}), patch("volume_scan.get_json", return_value={"marketwatch": []}) as fetch, patch(
             "volume_scan.time.sleep"
         ):
             with self.assertRaisesRegex(RuntimeError, "no symbols after 2 attempts"):
