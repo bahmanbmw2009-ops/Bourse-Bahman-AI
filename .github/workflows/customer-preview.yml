@@ -59,6 +59,7 @@ jobs:
           import json
           import os
           import urllib.request
+          import urllib.parse
           from urllib.error import HTTPError, URLError
 
           probes = []
