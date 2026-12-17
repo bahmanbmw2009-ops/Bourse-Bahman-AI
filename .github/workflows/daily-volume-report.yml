@@ -47,6 +47,7 @@ jobs:
           SEND_TELEGRAM: "false"
           MAX_SYMBOLS: "1000"
         run: |
+          set -e
           python -m unittest discover -s tests -v
           # More resilient TSETMC access: bounded 30s timeout and 3 request attempts.
           HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=30 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
