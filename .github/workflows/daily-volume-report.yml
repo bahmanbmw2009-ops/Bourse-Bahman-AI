@@ -11,7 +11,7 @@ on:
         options:
           - common_stock
   schedule:
-    # 12:45 UTC = 16:15 Tehran; Saturday through Wednesday
+    # 12:45 UTC = 16:15 Tehran; Saturday through Wednesday, after market close
     - cron: "45 12 * * 0-3,6"
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
           BRS_API_KEY: ${{ secrets.BRS_API_KEY }}
         run: |
           test -n "$BRS_API_KEY" || { echo "BRS_API_KEY secret is missing; add a free BrsApi key in GitHub Actions secrets."; exit 1; }
-      - name: Run tests and scan ordinary shares without Telegram delivery
+      - name: Run tests and scan ordinary shares
         env:
           ASSET_CATEGORIES: common_stock
           SEND_TELEGRAM: "false"
@@ -48,12 +48,35 @@ jobs:
           python -m unittest discover -s tests -v
           # BrsApi fallback for cloud-hosted scans; bounded requests and paced history calls.
           HISTORY_WORKERS=5 REQUEST_TIMEOUT_SECONDS=30 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
-      # This workflow intentionally has no Telegram credentials, verification, or delivery step.
-      - name: Upload CSV and text reports
+      - name: Deliver validated daily report to Telegram channel
+        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from bot import send_message
+
+          if not os.environ.get("BOT_TOKEN", "").strip():
+              raise SystemExit("BOT_TOKEN secret is missing; report was generated but not sent.")
+          report_path = Path("volume_report.txt")
+          if not report_path.is_file():
+              raise SystemExit("Validated daily report is missing; Telegram delivery cancelled.")
+          report = report_path.read_text(encoding="utf-8").strip()
+          if not report:
+              raise SystemExit("Daily report is empty; Telegram delivery cancelled.")
+          result = send_message(report)
+          if not result.get("ok"):
+              raise SystemExit("Telegram did not accept the report.")
+          print("Validated daily report successfully delivered to Telegram.")
+          PY
+      - name: Upload internal QA copies (not customer-facing)
         if: always() && (hashFiles('volume_report.csv') != '' || hashFiles('volume_report.txt') != '')
         uses: actions/upload-artifact@v4
         with:
-          name: bourseai-daily-preview
+          name: bourseai-daily-internal-qa
           path: |
             volume_report.csv
             volume_report.txt
