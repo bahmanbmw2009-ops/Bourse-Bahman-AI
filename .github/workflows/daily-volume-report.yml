@@ -48,7 +48,7 @@ jobs:
           MAX_SYMBOLS: "1000"
         run: |
           python -m unittest discover -s tests -v
-          # More resilient TSETMC access: bounded 20s timeout and 3 request attempts.
+          # More resilient TSETMC access: bounded 30s timeout and 3 request attempts.
           HISTORY_WORKERS=20 REQUEST_TIMEOUT_SECONDS=30 MARKETWATCH_REQUEST_ATTEMPTS=3 HISTORY_REQUEST_ATTEMPTS=2 python volume_scan.py
       - name: Verify Telegram bot configuration
         if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
@@ -66,7 +66,7 @@ jobs:
               raise SystemExit("BOT_TOKEN secret is missing.")
           PY
       - name: Deliver scheduled report to Telegram
-        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
