@@ -174,6 +174,41 @@ class VolumeScannerTests(unittest.TestCase):
         fetch.assert_called_once()
         self.assertEqual(fetch.call_args.kwargs["attempts"], 4)
 
+    def test_brsapi_market_watch_normalizes_ordinary_shares(self):
+        payload = [
+            {"l18": "وبملت", "id": "12345", "tvol": 250000, "pc": 3000, "py": 2900, "pcp": 3.45, "tval": 750000000},
+            {"l18": "شاوان3", "id": "67890", "tvol": 1000, "pc": 100, "py": 100, "pcp": 0, "tval": 100000},
+        ]
+        with patch.dict(os.environ, {"BRS_API_KEY": "test-key"}), patch(
+            "volume_scan.get_json", return_value=payload
+        ) as fetch:
+            rows = get_market_watch_rows()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["_source"], "brsapi")
+        self.assertEqual(rows[0]["lVal18AFC"], "وبملت")
+        self.assertEqual(rows[0]["qTotTran5J"], 250000)
+        self.assertEqual(rows[0]["pClosing"], 3000)
+        self.assertEqual(rows[0]["qTotCap"], 750000000)
+        self.assertIn("type=1", fetch.call_args.args[0])
+
+    def test_brsapi_history_uses_completed_jalali_sessions(self):
+        history = [
+            {"date": f"1405-09-{day:02d}", "tvol": 100}
+            for day in range(25, 5, -1)
+        ]
+        item = {
+            "symbol": "وبملت", "code": "12345", "volume": 200,
+            "today": "1405-09-26", "history_source": "brsapi",
+            "close_price": 3000, "price_change_percent": 1.5, "trade_value": 600000000,
+        }
+        with patch.dict(os.environ, {"BRS_API_KEY": "test-key"}), patch(
+            "volume_scan.get_json", return_value=history
+        ) as fetch:
+            result = scan_one_history(item)
+        self.assertEqual(result["volume_ratio"], 2.0)
+        self.assertEqual(result["average_volume_20d"], 100)
+        self.assertIn("l18=%D9%88%D8%A8%D9%85%D9%84%D8%AA", fetch.call_args.args[0])
+
     def test_market_watch_rejects_unbounded_request_retry_configuration(self):
         with patch.dict(os.environ, {"MARKETWATCH_REQUEST_ATTEMPTS": "6"}):
             with self.assertRaisesRegex(ValueError, "between 1 and 5"):
